@@ -20,5 +20,8 @@ xmake f -m releasedbg -y
 xmake
 ```
 
-## Not included
-Persistent on-screen location text needs a Scaleform SWF + HUDMenu injection. The unfinished AS2/JPEXS scaffolding lives in `wip/` and is not shipped.
+## Persistent label
+A top-right label (`Interface/LocationHUD.swf`, built in CI from `swf/LocationHUD.as`) shows your current location and stays until you leave it. The plugin loads it into the HUD Menu. Position and size: see the INI.
+If **Dynamic Location Popups** is installed, LocationHUD turns off its own popups and only keeps the label (see `docs/COMPATIBILITY.md`).
+
+The SWF is untested in-game; if the label doesn't show, send `Documents/My Games/.../SKSE/LocationHUD.log`.

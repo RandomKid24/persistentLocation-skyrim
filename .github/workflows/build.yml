@@ -9,6 +9,9 @@ on:
 permissions:
   contents: write
 
+env:
+  FFDEC_VERSION: 26.6.0
+
 jobs:
   build:
     runs-on: windows-latest
@@ -17,14 +20,43 @@ jobs:
         with:
           submodules: recursive
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: latest
 
-      - name: Build
+      - name: Build DLL
         run: |
           xmake f -m releasedbg -y
           xmake -y -v
+
+      # SWF: generate an empty AS2 movie, then let JPEXS FFDec compile swf/LocationHUD.as into it.
+      - name: Build SWF
+        shell: pwsh
+        run: |
+          python tools/make_base_swf.py base.swf
+          $url = "https://github.com/jindrapetrik/jpexs-decompiler/releases/download/version$env:FFDEC_VERSION/ffdec_$env:FFDEC_VERSION.zip"
+          Invoke-WebRequest $url -OutFile ffdec.zip
+          Expand-Archive ffdec.zip ffdec
+
+          java -jar ffdec/ffdec.jar -export script exp base.swf
+          Get-ChildItem -Recurse exp | ForEach-Object FullName
+          $frame = Get-ChildItem -Recurse exp -Filter *.as | Select-Object -First 1
+          if (-not $frame) { throw "FFDec exported no frame script from base.swf" }
+          Copy-Item swf/LocationHUD.as $frame.FullName -Force
+
+          java -jar ffdec/ffdec.jar -importScript base.swf LocationHUD.swf exp
+          if (-not (Test-Path LocationHUD.swf)) { throw "FFDec did not produce LocationHUD.swf" }
+
+          # Round-trip check: decompile the result and make sure our code is really inside.
+          java -jar ffdec/ffdec.jar -export script check LocationHUD.swf
+          $hit = Get-ChildItem -Recurse check -Filter *.as | Select-String -Pattern "LHUD_seq" -List
+          if (-not $hit) { throw "Compiled SWF does not contain the LocationHUD script" }
+          Write-Host "SWF OK: $((Get-Item LocationHUD.swf).Length) bytes"
 
       - name: Package (mod-manager ready zip)
         shell: pwsh
@@ -32,9 +64,10 @@ jobs:
           $dll = Get-ChildItem -Recurse -Filter LocationHUD.dll build | Select-Object -First 1
           if (-not $dll) { throw "LocationHUD.dll not found" }
           $ver = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "dev-$($env:GITHUB_SHA.Substring(0,7))" }
-          New-Item -ItemType Directory -Force pkg/SKSE/Plugins | Out-Null
+          New-Item -ItemType Directory -Force pkg/SKSE/Plugins, pkg/Interface | Out-Null
           Copy-Item $dll.FullName pkg/SKSE/Plugins/
           Copy-Item SKSE/Plugins/LocationHUD.ini pkg/SKSE/Plugins/
+          Copy-Item LocationHUD.swf pkg/Interface/
           Compress-Archive -Path pkg/* -DestinationPath "LocationHUD-$ver.zip"
           echo "ZIP=LocationHUD-$ver.zip" >> $env:GITHUB_ENV
 
