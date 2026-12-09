@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- Label SWF restructured like a Flash-authored mod: exported sprite `LocationHUD_id` bound to AS2 class `LocationHUD` (in `__Packages`), no frame script.
+- Text only for now: removed the background band and its INI/menu settings (`bShowBackground`, `iBackgroundOpacity`), the mockup image and the Pillow build dependency.
+- Untested in-game; send `LocationHUD.log` if the label misbehaves.
+
 ## 0.5.0
 - Label SWF now has real objects: a bitmap-filled `bg` shape (Edge UI band) and four edit-text fields with font, size, colour and alignment in the tags. UI modders can reskin it in FFDec without code.
 - Script cut down: it only fills in text, fades, positions the label and sets the font name. Size and alignment come from the tags.

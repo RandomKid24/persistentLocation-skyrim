@@ -31,8 +31,6 @@ namespace
         float marginX = 48.0f;
         float marginY = 42.0f;
         float textSize = 22.0f;
-        bool  background = false;
-        int   bgOpacity = 50;             // percent
         bool  hideInCombat = false;
         bool  hideWhileSneaking = false;
         int   dimAfterSeconds = 8;        // 0 = never dim
@@ -94,10 +92,6 @@ namespace
                 g_settings.marginY = x;
             } else if (key == "fTextSize") {
                 g_settings.textSize = x;
-            } else if (key == "bShowBackground") {
-                g_settings.background = i != 0;
-            } else if (key == "iBackgroundOpacity") {
-                g_settings.bgOpacity = std::clamp(i, 0, 100);
             } else if (key == "bHideInCombat") {
                 g_settings.hideInCombat = i != 0;
             } else if (key == "bHideWhileSneaking") {
@@ -130,8 +124,6 @@ namespace
           << "fMarginX=" << g_settings.marginX << "\n"
           << "fMarginY=" << g_settings.marginY << "\n"
           << "fTextSize=" << g_settings.textSize << "\n"
-          << "bShowBackground=" << g_settings.background << "\n"
-          << "iBackgroundOpacity=" << g_settings.bgOpacity << "\n"
           << "bHideInCombat=" << g_settings.hideInCombat << "\n"
           << "bHideWhileSneaking=" << g_settings.hideWhileSneaking << "\n"
           << "iDimAfterSeconds=" << g_settings.dimAfterSeconds << "\n"
@@ -210,8 +202,6 @@ namespace
         movie->SetVariable("_root.LHUD_marginX", RE::GFxValue(static_cast<double>(g_settings.marginX)), VT::kNormal);
         movie->SetVariable("_root.LHUD_marginY", RE::GFxValue(static_cast<double>(g_settings.marginY)), VT::kNormal);
         movie->SetVariable("_root.LHUD_size", RE::GFxValue(static_cast<double>(g_settings.textSize)), VT::kNormal);
-        movie->SetVariable("_root.LHUD_bg", RE::GFxValue(g_settings.background ? 1.0 : 0.0), VT::kNormal);
-        movie->SetVariable("_root.LHUD_bgAlpha", RE::GFxValue(static_cast<double>(g_settings.bgOpacity)), VT::kNormal);
         movie->SetVariable("_root.LHUD_hide", RE::GFxValue(g_hide ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimDelay", RE::GFxValue(static_cast<double>(g_settings.dimAfterSeconds)), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimAlpha", RE::GFxValue(static_cast<double>(g_settings.dimOpacity)), VT::kNormal);
@@ -335,8 +325,6 @@ namespace
         changed |= SliderFloat("Distance from right edge", &s.marginX, -200.0f, 600.0f, "%.0f");
         changed |= SliderFloat("Distance from top edge", &s.marginY, -200.0f, 400.0f, "%.0f");
         changed |= SliderFloat("Text size", &s.textSize, 12.0f, 48.0f, "%.0f");
-        changed |= Checkbox("Dark background behind label", &s.background);
-        changed |= SliderInt("Background opacity (%)", &s.bgOpacity, 0, 100);
         changed |= Checkbox("Show \"Cleared\" under cleared dungeons", &s.showCleared);
 
         SeparatorText("Fading");
