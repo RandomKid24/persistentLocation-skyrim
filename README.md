@@ -1,5 +1,8 @@
 # LocationHUD (persistentLocation-skyrim)
 
+![Location label preview](docs/label-preview.png)
+*Preview of the top-right label (name plus the small "Cleared" line), rendered from the real SWF in a Flash emulator on a plain background. Not an in-game screenshot.*
+
 SKSE plugin: shows a HUD message when you enter a location — **"Discovered: X"** the first time, just **"X"** on revisits. Visited locations are stored in your save. Wilderness shows the worldspace name.
 
 One DLL for **Skyrim SE, AE (every 1.6.x) and VR** (Address Library, version-independent).
