@@ -38,6 +38,7 @@ jobs:
       - name: Build SWF
         shell: pwsh
         run: |
+          pip install pillow
           python tools/make_base_swf.py base.swf
           $url = "https://github.com/jindrapetrik/jpexs-decompiler/releases/download/version$env:FFDEC_VERSION/ffdec_$env:FFDEC_VERSION.zip"
           Invoke-WebRequest $url -OutFile ffdec.zip
@@ -80,4 +81,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${{ github.ref_name }}" "${{ env.ZIP }}" --title "LocationHUD ${{ github.ref_name }}" --generate-notes
+        run: gh release create "${{ github.ref_name }}" "${{ env.ZIP }}" --title "LocationHUD ${{ github.ref_name }}" --notes-file CHANGELOG.md

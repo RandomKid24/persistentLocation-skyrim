@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.5.0
+- Label SWF now has real objects: a bitmap-filled `bg` shape (Edge UI band) and four edit-text fields with font, size, colour and alignment in the tags. UI modders can reskin it in FFDec without code.
+- Script cut down: it only fills in text, fades, positions the label and sets the font name. Size and alignment come from the tags.
+- New optional background behind the label: `bShowBackground` (default off) and `iBackgroundOpacity`, also in the SKSE Menu Framework page.
+- `fTextSize` now scales the whole label (text and band) relative to the size authored in the SWF.
+- Build: `tools/make_base_swf.py` writes the tags (needs Pillow, installed in CI).
+- Untested in-game; send `LocationHUD.log` if the label misbehaves.
+
+## 0.4.0
+- Smart fading, "Cleared" tag and SKSE Menu Framework settings page.

@@ -1,7 +1,7 @@
 # LocationHUD (persistentLocation-skyrim)
 
 ![Location label preview](docs/label-preview.png)
-*Preview of the top-right label (name plus the small "Cleared" line), rendered from the real SWF in a Flash emulator on a plain background. Not an in-game screenshot.*
+*Mockup of the top-right label: Edge UI band, name and the small "Cleared" line, using the SWF layout and the real band image. The font is a stand-in (the game draws it with `$EverywhereFont`) and the scene is a plain gradient. Not an in-game screenshot.*
 
 SKSE plugin: shows a HUD message when you enter a location — **"Discovered: X"** the first time, just **"X"** on revisits. Visited locations are stored in your save. Wilderness shows the worldspace name.
 
@@ -27,8 +27,18 @@ xmake
 If [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, open its menu and pick **LocationHUD** to change position, size, fading and popups live. Saved to `LocationHUD_User.ini`, which overrides `LocationHUD.ini`. Not required.
 
 ## Persistent label
-A top-right label (`Interface/LocationHUD.swf`, built in CI from `swf/LocationHUD.as`) shows your current location and stays until you leave it. The plugin loads it into the HUD Menu. Position and size: see the INI.
+A top-right label (`Interface/LocationHUD.swf`) shows your current location and stays until you leave it. The plugin loads it into the HUD Menu. Position, size and background: see the INI or the in-game menu.
 Dims after a few seconds, can hide in combat/while sneaking, and shows "Cleared" under cleared dungeons (untested keyword list).
 If **Dynamic Location Popups** is installed, LocationHUD turns off its own popups and only keeps the label (see `docs/COMPATIBILITY.md`).
 
 The SWF is untested in-game; if the label doesn't show, send `Documents/My Games/.../SKSE/LocationHUD.log`.
+
+## Skinning the label (UI modders)
+The SWF holds real objects, not script-drawn ones: a bitmap-filled shape `bg` (Edge UI band) and four text fields. Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
+- Change the look: replace the bitmap under `images`, edit shapes, text colour, size, alignment and placement in the tags.
+- Keep these instance names: `bg`, `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep `frame 1 - DoAction`: it fills in the text, fades the label and positions it from the INI.
+- The script only sets the font name. `fTextSize` in the INI/menu scales the whole label on top of the size authored in the SWF.
+- Source: `swf/LocationHUD.as` (script), `tools/make_base_swf.py` (builds the tags, band image in `swf/assets/label_bg.png`).
+
+## Changelog
+See [CHANGELOG.md](CHANGELOG.md).
