@@ -1,5 +1,5 @@
 """Writes the LocationHUD base SWF (AS2, v8, 1280x720) laid out like a Flash-authored mod SWF:
-  4 DefineEditText fields (name + "Cleared", each with a shadow)
+  1 DefineShape banner (sprite "bg", toggled from the INI) + 4 DefineEditText fields (name + "Cleared", each with a shadow)
   sprite LocationHUD_id (exported) holds them as named instances, bound to class LocationHUD
   sprite __Packages.LocationHUD (exported) + DoInitAction: placeholders FFDec fills with swf/LocationHUD.as
   root: one placed instance, no frame script
@@ -73,6 +73,26 @@ def edit_text(cid, w, h, rgb, size, text):
     return tag(37, body)
 
 
+def grad_rect(cid, w, h, stops):
+    """DefineShape3: w x h px rectangle with a left-to-right linear gradient. stops = [(ratio 0-255, (r,g,b,a))]. Vector only, no bitmap."""
+    W, H = w * 20, h * 20
+    b = Bits()
+    b.u(1, 8); b.u(0x10, 8)                                  # 1 fill style: linear gradient
+    for byte in matrix(W // 2, H // 2, W / 32768, H / 32768): b.u(byte, 8)
+    b.u(0, 4); b.u(len(stops), 4)                            # spread+interp (2+2 bits), stop count
+    for ratio, rgba in stops:
+        b.u(ratio, 8)
+        for c in rgba: b.u(c, 8)
+    b.u(0, 8)                                                # no line styles
+    b.u(1, 4); b.u(0, 4)                                     # 1 fill bit, 0 line bits
+    b.u(0, 1); b.u(0b00101, 5)                               # style change: FillStyle1 + MoveTo
+    b.u(2, 5); b.sb(0, 2); b.sb(0, 2); b.u(1, 1)             # moveTo 0,0 ; fill1 = style 1
+    n = nbits(W, H)
+    for dx, dy in ((W, 0), (0, H), (-W, 0), (0, -H)):
+        b.u(1, 1); b.u(1, 1); b.u(n - 2, 4); b.u(1, 1); b.sb(dx, n); b.sb(dy, n)
+    b.u(0, 6)                                                # end
+    return tag(32, struct.pack("<H", cid) + rect(0, W, 0, H) + b.bytes())
+
 def place(depth, cid, name, x=0, y=0, sx=None, sy=None):
     return tag(26, struct.pack("<BHH", 0x02 | 0x04 | 0x20, depth, cid) + matrix(x, y, sx, sy) + name.encode() + b"\x00")
 
@@ -90,7 +110,9 @@ def init_action(sprite_id):
     return tag(59, struct.pack("<H", sprite_id) + b"\x00")
 
 
+BG_W, BG_H, BG_X, BG_Y = 400, 58, 250, -5        # compact banner hugging the text (text ends at x=640); fades out to the left
 label = sprite(7, [
+    place(0, 10, "bg", BG_X * 20, BG_Y * 20),
     place(1, 3, "tfShadow", 1 * 20, 1 * 20), place(2, 4, "tf", 0, 0),
     place(3, 5, "tfSubShadow", 1 * 20, 32 * 20), place(4, 6, "tfSub", 0, 31 * 20),
     tag(1),
@@ -101,6 +123,9 @@ body += tag(69, struct.pack("<I", 0))   # FileAttributes (AS2)
 body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
 body += edit_text(3, 640, 40, (0, 0, 0), 22, "Location Name") + edit_text(4, 640, 40, (255, 255, 255), 22, "Location Name")
 body += edit_text(5, 640, 24, (0, 0, 0), 13, "Cleared") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, "Cleared")
+body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235, (0, 0, 0, 230)), (255, (0, 0, 0, 0))])
+body += grad_rect(11, BG_W, 1, [(0, (169, 169, 169, 0)), (128, (169, 169, 169, 160)), (255, (169, 169, 169, 0))])
+body += sprite(10, [place(1, 9, "panel"), place(2, 11, "ruleTop", 0, 0), place(3, 11, "ruleBottom", 0, (BG_H - 1) * 20), tag(1)])
 body += label + export(7, "LocationHUD_id")
 body += sprite(8, [], 0) + export(8, "__Packages.LocationHUD") + init_action(8)
 body += init_action(7)                  # registerClass("LocationHUD_id", LocationHUD)

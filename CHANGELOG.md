@@ -2,7 +2,8 @@
 
 ## 0.6.0
 - Label SWF restructured like a Flash-authored mod: exported sprite `LocationHUD_id` bound to AS2 class `LocationHUD` (in `__Packages`), no frame script.
-- Text only for now: removed the background band and its INI/menu settings (`bShowBackground`, `iBackgroundOpacity`), the mockup image and the Pillow build dependency.
+- Optional compact banner behind the label, drawn as vector gradient shapes in the SWF (no PNG): `bShowBackground` (default off) and `iBackgroundOpacity` in the INI and the SKSE Menu Framework page.
+- Removed the mockup image and the Pillow build dependency.
 - Untested in-game; send `LocationHUD.log` if the label misbehaves.
 
 ## 0.5.0

@@ -1,9 +1,10 @@
 // Bound to the LocationHUD_id sprite (4 text fields live in the SWF, edit them in FFDec).
 // Code only fills the text, fades, and keeps the label in the screen corner. Settings come from
 // _root.LHUD_* (written by LocationHUD.dll): show, name, seq (bumped on change), sub, marginX/Y,
-// size (22 = as authored), hide, dimDelay (s, 0 = never), dimAlpha.
+// bg (1 = show banner), bgAlpha (%), size (22 = as authored), hide, dimDelay (s, 0 = never), dimAlpha.
 class LocationHUD extends MovieClip
 {
+	var bg:MovieClip;
 	var tf:TextField;
 	var tfShadow:TextField;
 	var tfSub:TextField;
@@ -67,6 +68,8 @@ class LocationHUD extends MovieClip
 				target = r.LHUD_dimAlpha == undefined ? 35 : r.LHUD_dimAlpha;
 			}
 		}
+		bg._visible = r.LHUD_bg == 1;
+		bg._alpha = r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha;
 		_alpha += (target - _alpha) * 0.15;
 	}
 }
