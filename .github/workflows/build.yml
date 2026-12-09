@@ -34,7 +34,7 @@ jobs:
           xmake f -m releasedbg -y
           xmake -y -v
 
-      # SWF: generate an empty AS2 movie, then let JPEXS FFDec compile swf/LocationHUD.as into it.
+      # SWF: generate the shapes/sprites/text tags, then let JPEXS FFDec compile swf/*.as into its script slots.
       - name: Build SWF
         shell: pwsh
         run: |
@@ -45,18 +45,15 @@ jobs:
           Expand-Archive ffdec.zip ffdec
 
           java -jar ffdec/ffdec.jar -export script exp base.swf
-          Get-ChildItem -Recurse exp | ForEach-Object FullName
-          $frame = Get-ChildItem -Recurse exp -Filter *.as | Select-Object -First 1
-          if (-not $frame) { throw "FFDec exported no frame script from base.swf" }
-          Copy-Item swf/LocationHUD.as $frame.FullName -Force
-
-          java -jar ffdec/ffdec.jar -importScript base.swf LocationHUD.swf exp
+          Copy-Item swf/LocationHUD.as exp/scripts/__Packages/LocationHUD.as -Force
+          Copy-Item swf/LocationHUD_id.as exp/scripts/LocationHUD_id.as -Force
+          java -jar ffdec/ffdec.jar -importScript base.swf LocationHUD.swf exp/scripts
           if (-not (Test-Path LocationHUD.swf)) { throw "FFDec did not produce LocationHUD.swf" }
 
-          # Round-trip check: decompile the result and make sure our code is really inside.
+          # Round-trip check: decompile the result and make sure our class is really inside.
           java -jar ffdec/ffdec.jar -export script check LocationHUD.swf
           $hit = Get-ChildItem -Recurse check -Filter *.as | Select-String -Pattern "LHUD_seq" -List
-          if (-not $hit) { throw "Compiled SWF does not contain the LocationHUD script" }
+          if (-not $hit) { throw "Compiled SWF does not contain the LocationHUD class" }
           Write-Host "SWF OK: $((Get-Item LocationHUD.swf).Length) bytes"
 
       - name: Package (mod-manager ready zip)

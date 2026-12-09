@@ -34,11 +34,11 @@ If **Dynamic Location Popups** is installed, LocationHUD turns off its own popup
 The SWF is untested in-game; if the label doesn't show, send `Documents/My Games/.../SKSE/LocationHUD.log`.
 
 ## Skinning the label (UI modders)
-The SWF holds real objects, not script-drawn ones: a bitmap-filled shape `bg` (Edge UI band) and four text fields. Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
+The SWF is laid out like a Flash-authored mod: shape `bg` (Edge UI band) and four text fields inside the exported sprite `LocationHUD_id`, bound to class `__Packages.LocationHUD`. No frame script. Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
 - Change the look: replace the bitmap under `images`, edit shapes, text colour, size, alignment and placement in the tags.
-- Keep these instance names: `bg`, `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep `frame 1 - DoAction`: it fills in the text, fades the label and positions it from the INI.
+- Keep these instance names: `bg`, `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep the class and its `registerClass` init action: it fills in the text, fades the label and positions it from the INI.
 - The script only sets the font name. `fTextSize` in the INI/menu scales the whole label on top of the size authored in the SWF.
-- Source: `swf/LocationHUD.as` (script), `tools/make_base_swf.py` (builds the tags, band image in `swf/assets/label_bg.png`).
+- Source: `swf/LocationHUD.as` (class), `swf/LocationHUD_id.as` (registerClass), `tools/make_base_swf.py` (builds the tags, band image in `swf/assets/label_bg.png`).
 
 ## Changelog
 See [CHANGELOG.md](CHANGELOG.md).
