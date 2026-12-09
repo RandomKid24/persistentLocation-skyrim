@@ -1,8 +1,7 @@
 """Writes the LocationHUD base SWF (AS2, v8, 1280x720) laid out like a Flash-authored mod SWF:
   1 DefineShape banner (sprite "bg", toggled from the INI) + 4 DefineEditText fields (name + "Cleared", each with a shadow)
-  sprite LocationHUD_id (exported) holds them as named instances, bound to class LocationHUD
-  sprite __Packages.LocationHUD (exported) + DoInitAction: placeholders FFDec fills with swf/LocationHUD.as
-  root: one placed instance, no frame script
+  sprite LocationHUD_id (exported) holds them as named instances; its frame-1 DoAction (swf/LocationHUD.as) drives them
+  root: one placed instance, no root script (registerClass/__Packages did not bind in Skyrim's Scaleform)
 Usage: make_base_swf.py out.swf
 """
 import struct
@@ -115,20 +114,19 @@ label = sprite(7, [
     place(0, 10, "bg", BG_X * 20, BG_Y * 20),
     place(1, 3, "tfShadow", 1 * 20, 1 * 20), place(2, 4, "tf", 0, 0),
     place(3, 5, "tfSubShadow", 1 * 20, 32 * 20), place(4, 6, "tfSub", 0, 31 * 20),
+    tag(12, b"\x00"),                       # DoAction placeholder, FFDec fills it with swf/LocationHUD.as
     tag(1),
 ])
 
 body = rect(0, 1280 * 20, 0, 720 * 20) + struct.pack("<HH", 30 << 8, 1)
 body += tag(69, struct.pack("<I", 0))   # FileAttributes (AS2)
 body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
-body += edit_text(3, 640, 40, (0, 0, 0), 22, "Location Name") + edit_text(4, 640, 40, (255, 255, 255), 22, "Location Name")
-body += edit_text(5, 640, 24, (0, 0, 0), 13, "Cleared") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, "Cleared")
+body += edit_text(3, 640, 40, (0, 0, 0), 22, "") + edit_text(4, 640, 40, (255, 255, 255), 22, "")
+body += edit_text(5, 640, 24, (0, 0, 0), 13, "") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, "")
 body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235, (0, 0, 0, 230)), (255, (0, 0, 0, 0))])
 body += grad_rect(11, BG_W, 1, [(0, (169, 169, 169, 0)), (128, (169, 169, 169, 160)), (255, (169, 169, 169, 0))])
 body += sprite(10, [place(1, 9, "panel"), place(2, 11, "ruleTop", 0, 0), place(3, 11, "ruleBottom", 0, (BG_H - 1) * 20), tag(1)])
 body += label + export(7, "LocationHUD_id")
-body += sprite(8, [], 0) + export(8, "__Packages.LocationHUD") + init_action(8)
-body += init_action(7)                  # registerClass("LocationHUD_id", LocationHUD)
 body += place(1, 7, "label") + tag(1) + tag(0)
 
 out = struct.pack("<3sBI", b"FWS", 8, 8 + len(body)) + body

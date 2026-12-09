@@ -31,12 +31,12 @@ If **Dynamic Location Popups** is installed, LocationHUD turns off its own popup
 The SWF is untested in-game; if the label doesn't show, send `Documents/My Games/.../SKSE/LocationHUD.log`.
 
 ## Skinning the label (UI modders)
-The SWF is laid out like a Flash-authored mod: four text fields (name, "Cleared", and a shadow for each) inside the exported sprite `LocationHUD_id`, bound to class `__Packages.LocationHUD`. No frame script. Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
+The SWF is laid out like a Flash-authored mod: four text fields (name, "Cleared", and a shadow for each) inside the exported sprite `LocationHUD_id`, driven by that sprite's frame-1 script. Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
 - Change the look: text colour, size, alignment and placement in the tags.
-- Keep these instance names: `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep the class and its `registerClass` init action: it fills in the text, fades the label and positions it from the INI.
+- Keep these instance names: `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep the sprite's frame-1 script: it fills in the text, fades the label and positions it from the INI.
 - Adding your own art: put shapes, bitmaps or sprites inside the `LocationHUD_id` sprite. They fade, dim, hide and scale with the label, no plugin rebuild. They have no INI toggle.
 - The script only sets the font name. `fTextSize` in the INI/menu scales the whole label on top of the size authored in the SWF.
-- Source: `swf/LocationHUD.as` (class), `swf/LocationHUD_id.as` (registerClass), `tools/make_base_swf.py` (builds the tags).
+- Source: `swf/LocationHUD.as` (sprite frame script), `tools/make_base_swf.py` (builds the tags).
 
 ## Changelog
 See [CHANGELOG.md](CHANGELOG.md).

@@ -44,8 +44,7 @@ jobs:
           Expand-Archive ffdec.zip ffdec
 
           java -jar ffdec/ffdec.jar -export script exp base.swf
-          Copy-Item swf/LocationHUD.as exp/scripts/__Packages/LocationHUD.as -Force
-          Copy-Item swf/LocationHUD_id.as exp/scripts/LocationHUD_id.as -Force
+          Copy-Item swf/LocationHUD.as exp/scripts/DefineSprite_7_LocationHUD_id/frame_1/DoAction.as -Force
           java -jar ffdec/ffdec.jar -importScript base.swf LocationHUD.swf exp/scripts
           if (-not (Test-Path LocationHUD.swf)) { throw "FFDec did not produce LocationHUD.swf" }
 
