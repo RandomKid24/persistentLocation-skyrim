@@ -3,6 +3,7 @@
   sprite LocationHUD_id  (exported) holds bg + fields as named instances, bound to class LocationHUD
   sprite __Packages.LocationHUD (exported) + DoInitAction: placeholders FFDec fills with swf/LocationHUD.as
   root: one placed instance, no frame script
+  shape  line (gold flourish underline, swf/assets/label_line.png)
 Needs Pillow. Usage: make_base_swf.py out.swf
 """
 import os
@@ -13,7 +14,7 @@ import zlib
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PNG = os.path.join(HERE, "..", "swf", "assets", "label_bg.png")
+ASSETS = os.path.join(HERE, "..", "swf", "assets")
 
 
 class Bits:
@@ -144,20 +145,25 @@ def init_action(sprite_id):
     return tag(59, struct.pack("<H", sprite_id) + b"\x00")
 
 
-img = Image.open(PNG).convert("RGBA")
+img = Image.open(os.path.join(ASSETS, "label_bg.png")).convert("RGBA")
+line = Image.open(os.path.join(ASSETS, "label_line.png")).convert("RGBA")  # gold flourish (UI pack 51), underline
 iw, ih = img.size
-BG_W, BG_H = 470, 72  # label is 640 wide, text right edge at x=640
+lw, lh = line.size
+LINE_W = 160
+LINE_H = LINE_W * lh // lw
+BG_W, BG_H = 470, 84  # label is 640 wide, text right edge at x=640
 label = sprite(7, [
     place(1, 2, "bg", (640 + 10 - BG_W) * 20, -8 * 20, BG_W / iw, BG_H / ih),
     place(2, 3, "tfShadow", 1 * 20, 1 * 20), place(3, 4, "tf", 0, 0),
     place(4, 5, "tfSubShadow", 1 * 20, 32 * 20), place(5, 6, "tfSub", 0, 31 * 20),
+    place(6, 10, "line", (640 - LINE_W) * 20, 42 * 20, LINE_W / lw, LINE_W / lw),
     tag(1),
 ])
 
 body = rect(0, 1280 * 20, 0, 720 * 20) + struct.pack("<HH", 30 << 8, 1)
 body += tag(69, struct.pack("<I", 0))   # FileAttributes (AS2)
 body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
-body += bitmap_tag(1, img) + shape_tag(2, 1, iw, ih)
+body += bitmap_tag(1, img) + shape_tag(2, 1, iw, ih) + bitmap_tag(9, line) + shape_tag(10, 9, lw, lh)
 body += edit_text(3, 640, 40, (0, 0, 0), 22, "Location Name") + edit_text(4, 640, 40, (255, 255, 255), 22, "Location Name")
 body += edit_text(5, 640, 24, (0, 0, 0), 13, "Cleared") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, "Cleared")
 body += label + export(7, "LocationHUD_id")
