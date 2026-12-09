@@ -20,8 +20,12 @@ xmake f -m releasedbg -y
 xmake
 ```
 
+## In-game settings
+If [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, open its menu and pick **LocationHUD** to change position, size, fading and popups live. Saved to `LocationHUD_User.ini`, which overrides `LocationHUD.ini`. Not required.
+
 ## Persistent label
 A top-right label (`Interface/LocationHUD.swf`, built in CI from `swf/LocationHUD.as`) shows your current location and stays until you leave it. The plugin loads it into the HUD Menu. Position and size: see the INI.
+Dims after a few seconds, can hide in combat/while sneaking, and shows "Cleared" under cleared dungeons (untested keyword list).
 If **Dynamic Location Popups** is installed, LocationHUD turns off its own popups and only keeps the label (see `docs/COMPATIBILITY.md`).
 
 The SWF is untested in-game; if the label doesn't show, send `Documents/My Games/.../SKSE/LocationHUD.log`.

@@ -4,11 +4,17 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <thread>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <unordered_set>
+
+#include "SKSEMenuFramework.h"  // optional in-game menu (SKSE Menu Framework), used only if installed
 
 namespace
 {
@@ -25,11 +31,19 @@ namespace
         float marginX = 48.0f;
         float marginY = 42.0f;
         float textSize = 22.0f;
+        bool  hideInCombat = false;
+        bool  hideWhileSneaking = false;
+        int   dimAfterSeconds = 8;        // 0 = never dim
+        int   dimOpacity = 35;            // percent, used after dimming
+        bool  showCleared = true;         // "Cleared" tag under dungeon names
     } g_settings;
 
     std::unordered_set<RE::FormID> g_visited;
     std::string                    g_lastShown;     // last popup text, for repeat suppression
     std::string                    g_currentName;   // what the persistent label shows
+    RE::FormID                     g_currentLocID = 0;
+    std::string                    g_sub;           // small tag under the name ("Cleared")
+    bool                           g_hide = false;  // combat / sneak hiding
     double                         g_seq = 0;       // bumped on every label change, SWF polls it
     bool                           g_popupModPresent = false;
 
@@ -47,10 +61,13 @@ namespace
         spdlog::flush_on(spdlog::level::info);
     }
 
+    constexpr auto kIni = "Data/SKSE/Plugins/LocationHUD.ini";
+    constexpr auto kUserIni = "Data/SKSE/Plugins/LocationHUD_User.ini";  // written by the in-game menu, overrides kIni
+
     // Tiny "key=value" reader; unknown keys and ';' comments are ignored.
-    void LoadSettings()
+    void ParseIni(const char* a_path)
     {
-        std::ifstream f("Data/SKSE/Plugins/LocationHUD.ini");
+        std::ifstream f(a_path);
         std::string   line;
         while (std::getline(f, line)) {
             const auto eq = line.find('=');
@@ -59,22 +76,59 @@ namespace
             }
             const auto  key = line.substr(0, eq);
             const char* v = line.c_str() + eq + 1;
+            const int   i = std::atoi(v);
+            const float x = static_cast<float>(std::atof(v));
             if (key == "bShowCurrentLocation") {
-                g_settings.showLabel = std::atoi(v) != 0;
+                g_settings.showLabel = i != 0;
             } else if (key == "iDiscoveryNotifications") {
-                g_settings.discoveryNotifications = std::clamp(std::atoi(v), 0, 2);
+                g_settings.discoveryNotifications = std::clamp(i, 0, 2);
             } else if (key == "bSuppressRepeatedCellUpdates") {
-                g_settings.suppressRepeats = std::atoi(v) != 0;
+                g_settings.suppressRepeats = i != 0;
             } else if (key == "bRememberVisitedLocations") {
-                g_settings.rememberVisited = std::atoi(v) != 0;
+                g_settings.rememberVisited = i != 0;
             } else if (key == "fMarginX") {
-                g_settings.marginX = static_cast<float>(std::atof(v));
+                g_settings.marginX = x;
             } else if (key == "fMarginY") {
-                g_settings.marginY = static_cast<float>(std::atof(v));
+                g_settings.marginY = x;
             } else if (key == "fTextSize") {
-                g_settings.textSize = static_cast<float>(std::atof(v));
+                g_settings.textSize = x;
+            } else if (key == "bHideInCombat") {
+                g_settings.hideInCombat = i != 0;
+            } else if (key == "bHideWhileSneaking") {
+                g_settings.hideWhileSneaking = i != 0;
+            } else if (key == "iDimAfterSeconds") {
+                g_settings.dimAfterSeconds = std::clamp(i, 0, 600);
+            } else if (key == "iDimOpacity") {
+                g_settings.dimOpacity = std::clamp(i, 0, 100);
+            } else if (key == "bShowClearedTag") {
+                g_settings.showCleared = i != 0;
             }
         }
+    }
+
+    void LoadSettings()
+    {
+        ParseIni(kIni);
+        ParseIni(kUserIni);
+    }
+
+    // The in-game menu saves everything here; LocationHUD.ini (with comments) stays untouched.
+    void SaveUserSettings()
+    {
+        std::ofstream f(kUserIni);
+        f << "; Written by the in-game menu (SKSE Menu Framework). Overrides LocationHUD.ini. Delete this file to reset.\n"
+          << "bShowCurrentLocation=" << g_settings.showLabel << "\n"
+          << "iDiscoveryNotifications=" << g_settings.discoveryNotifications << "\n"
+          << "bSuppressRepeatedCellUpdates=" << g_settings.suppressRepeats << "\n"
+          << "bRememberVisitedLocations=" << g_settings.rememberVisited << "\n"
+          << "fMarginX=" << g_settings.marginX << "\n"
+          << "fMarginY=" << g_settings.marginY << "\n"
+          << "fTextSize=" << g_settings.textSize << "\n"
+          << "bHideInCombat=" << g_settings.hideInCombat << "\n"
+          << "bHideWhileSneaking=" << g_settings.hideWhileSneaking << "\n"
+          << "iDimAfterSeconds=" << g_settings.dimAfterSeconds << "\n"
+          << "iDimOpacity=" << g_settings.dimOpacity << "\n"
+          << "bShowClearedTag=" << g_settings.showCleared << "\n";
     }
 
     void Notify(std::string a_text)
@@ -100,6 +154,17 @@ namespace
             }
         }
         return {};
+    }
+
+    // "Cleared" only for places that can be cleared (dungeon-like keywords), so cities never show it.
+    // ponytail: keyword list is a guess (untested in-game); extend if some dungeons are missed.
+    std::string ClearedTag(const RE::BGSLocation* a_loc)
+    {
+        if (!g_settings.showCleared || !a_loc ||
+            !(a_loc->HasKeywordString("LocTypeDungeon") || a_loc->HasKeywordString("LocTypeClearable"))) {
+            return {};
+        }
+        return a_loc->IsCleared() ? "Cleared" : std::string{};
     }
 
     // Main thread only. Makes sure our SWF is loaded into the HUD and pushes state to it.
@@ -137,13 +202,20 @@ namespace
         movie->SetVariable("_root.LHUD_marginX", RE::GFxValue(static_cast<double>(g_settings.marginX)), VT::kNormal);
         movie->SetVariable("_root.LHUD_marginY", RE::GFxValue(static_cast<double>(g_settings.marginY)), VT::kNormal);
         movie->SetVariable("_root.LHUD_size", RE::GFxValue(static_cast<double>(g_settings.textSize)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_hide", RE::GFxValue(g_hide ? 1.0 : 0.0), VT::kNormal);
+        movie->SetVariable("_root.LHUD_dimDelay", RE::GFxValue(static_cast<double>(g_settings.dimAfterSeconds)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_dimAlpha", RE::GFxValue(static_cast<double>(g_settings.dimOpacity)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_sub", g_sub.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_name", g_currentName.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_seq", RE::GFxValue(g_seq), VT::kNormal);
     }
 
-    void SetCurrentName(std::string a_name)
+    void SetCurrentName(std::string a_name, const RE::BGSLocation* a_loc)
     {
+        g_currentLocID = a_loc ? a_loc->GetFormID() : 0;
+        g_sub = ClearedTag(a_loc);
         if (a_name == g_currentName) {
+            SKSE::GetTaskInterface()->AddTask(PushToHUD);
             return;
         }
         g_currentName = std::move(a_name);
@@ -173,7 +245,7 @@ namespace
             const auto  name = ResolveName(loc);
             const bool  isNew = named && g_visited.insert(loc->GetFormID()).second;
 
-            SetCurrentName(name);
+            SetCurrentName(name, loc);
 
             // Another popup mod (Dynamic Location Popups) already announces entries.
             if (g_popupModPresent || g_settings.discoveryNotifications == 0 || name.empty() ||
@@ -211,6 +283,69 @@ namespace
             return RE::BSEventNotifyControl::kContinue;
         }
     };
+
+    // Runs on the main thread every ~250 ms: combat/sneak hiding and the "Cleared" tag.
+    void Tick()
+    {
+        const auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return;
+        }
+        const bool hide = (g_settings.hideInCombat && player->IsInCombat()) ||
+                          (g_settings.hideWhileSneaking && player->IsSneaking());
+        const auto* loc = g_currentLocID ? RE::TESForm::LookupByID<RE::BGSLocation>(g_currentLocID) : nullptr;
+        auto        sub = ClearedTag(loc);
+        if (hide != g_hide || sub != g_sub) {
+            g_hide = hide;
+            g_sub = std::move(sub);
+            PushToHUD();
+        }
+    }
+
+    void StartTicker()
+    {
+        // ponytail: plain polling thread, only queues a task. Swap for a game-loop hook if it ever matters.
+        std::thread([] {
+            while (true) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                SKSE::GetTaskInterface()->AddTask(Tick);
+            }
+        }).detach();
+    }
+
+    // In-game settings page (only registered when SKSE Menu Framework is installed).
+    void __stdcall RenderMenu()
+    {
+        using namespace ImGuiMCP;
+        auto& s = g_settings;
+        bool  changed = false;
+
+        SeparatorText("Label");
+        changed |= Checkbox("Show location label", &s.showLabel);
+        changed |= SliderFloat("Distance from right edge", &s.marginX, -200.0f, 600.0f, "%.0f");
+        changed |= SliderFloat("Distance from top edge", &s.marginY, -200.0f, 400.0f, "%.0f");
+        changed |= SliderFloat("Text size", &s.textSize, 12.0f, 48.0f, "%.0f");
+        changed |= Checkbox("Show \"Cleared\" under cleared dungeons", &s.showCleared);
+
+        SeparatorText("Fading");
+        changed |= SliderInt("Dim after (seconds, 0 = never)", &s.dimAfterSeconds, 0, 60);
+        changed |= SliderInt("Dimmed opacity (%)", &s.dimOpacity, 0, 100);
+        changed |= Checkbox("Hide in combat", &s.hideInCombat);
+        changed |= Checkbox("Hide while sneaking", &s.hideWhileSneaking);
+
+        SeparatorText("Popups");
+        if (g_popupModPresent) {
+            TextDisabled("Dynamic Location Popups detected: our popups are off.");
+        }
+        changed |= SliderInt("0 = off, 1 = new only, 2 = new + visited", &s.discoveryNotifications, 0, 2);
+        changed |= Checkbox("Don't repeat the same name twice in a row", &s.suppressRepeats);
+        changed |= Checkbox("Remember visited locations in saves", &s.rememberVisited);
+
+        if (changed) {
+            SaveUserSettings();
+            SKSE::GetTaskInterface()->AddTask(PushToHUD);
+        }
+    }
 
     void OnRevert(SKSE::SerializationInterface*)
     {
@@ -256,7 +391,14 @@ namespace
         if (!a_message) {
             return;
         }
-        if (a_message->type == SKSE::MessagingInterface::kDataLoaded) {
+        if (a_message->type == SKSE::MessagingInterface::kPostLoad) {
+            if (SKSEMenuFramework::IsInstalled()) {
+                SKSEMenuFramework::SetSection("LocationHUD");
+                SKSEMenuFramework::AddSectionItem("Settings", RenderMenu);
+                SKSE::log::info("SKSE Menu Framework page registered.");
+            }
+        } else if (a_message->type == SKSE::MessagingInterface::kDataLoaded) {
+            StartTicker();
             g_popupModPresent = ::GetModuleHandleA("po3_DynamicLocationNamePopups.dll") != nullptr;
             SKSE::log::info("Dynamic Location Popups detected: {} (own popups {})",
                 g_popupModPresent, g_popupModPresent ? "disabled" : "enabled");
@@ -267,7 +409,7 @@ namespace
             // Label for the spot the save loaded into (no location event fires for it).
             SKSE::GetTaskInterface()->AddTask([] {
                 if (const auto* player = RE::PlayerCharacter::GetSingleton()) {
-                    SetCurrentName(ResolveName(player->GetCurrentLocation()));
+                    SetCurrentName(ResolveName(player->GetCurrentLocation()), player->GetCurrentLocation());
                     PushToHUD();
                 }
             });
