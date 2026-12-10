@@ -1,10 +1,14 @@
 name: build
 
+# Builds on release tags (and by hand: gh workflow run build). Not on every main push: a commit + tag push used to build twice.
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -28,11 +32,22 @@ jobs:
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: latest
+          actions-cache-folder: .xmake-cache
+          actions-cache-key: ci
+          package-cache: true
+          build-cache: true
 
       - name: Build DLL
         run: |
           xmake f -m releasedbg -y
           xmake -y -v
+
+      - name: Cache FFDec
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: ffdec
+          key: ffdec-${{ env.FFDEC_VERSION }}
 
       # SWF: generate the shapes/sprites/text tags, then let JPEXS FFDec compile swf/*.as into its script slots.
       - name: Build SWF
@@ -40,8 +55,10 @@ jobs:
         run: |
           python tools/make_base_swf.py base.swf
           $url = "https://github.com/jindrapetrik/jpexs-decompiler/releases/download/version$env:FFDEC_VERSION/ffdec_$env:FFDEC_VERSION.zip"
-          Invoke-WebRequest $url -OutFile ffdec.zip
-          Expand-Archive ffdec.zip ffdec
+          if (-not (Test-Path ffdec/ffdec.jar)) {
+            Invoke-WebRequest $url -OutFile ffdec.zip
+            Expand-Archive ffdec.zip ffdec
+          }
 
           java -jar ffdec/ffdec.jar -export script exp base.swf
           Copy-Item swf/LocationHUD.as exp/scripts/__Packages/LocationHUD.as -Force

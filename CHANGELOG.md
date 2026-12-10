@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.9
+- Label text fix attempt: `setText` now writes `htmlText` with the font face inline (`<font face="$EverywhereFont">`), like vanilla fields and CalendarUI. Research showed Scaleform only keeps the font binding through the markup; the old `getTextFormat()`/`setTextFormat()` round-trip lost it, which left the banner visible and the text blank. Untested in-game.
+- Diagnostic: the SWF reports text width/height, alpha, font and text; the DLL writes it to `LocationHUD.log` as a `SWF:` line. Send that line if the label is still blank.
+- Updated the bundled `SKSEMenuFramework.h` client header to the latest SKSE Menu Framework 3 (QTR-Modding): additive only (section flags, rename/delete, key-binding picker, API version); nothing LocationHUD uses changed.
+- Faster releases: `tools/release.sh` (commit + tag + push in one command), CI builds only on tags (no double build), xmake and FFDec caches. Guide gets an AI-instructions section.
+- Guide updated (font section, corrected text rule, readback checklist); appendices regenerated.
+
 ## 0.6.8
 - Label text fix, copied from Modern Wait Menu's own `SetText`: keep the text field's own format (font, size, colour, alignment from the SWF) when changing the text, and use a single space for empty text. Before, the code replaced the field's format with a fresh one and cleared the fields on start, which dropped the font. Untested in-game.
 

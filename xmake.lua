@@ -1,6 +1,6 @@
 set_xmakever("3.0.0")
 set_project("LocationHUD")
-set_version("0.6.8")
+set_version("0.6.9")
 set_arch("x64")
 set_languages("c++23")
 set_warnings("allextra")

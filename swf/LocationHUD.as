@@ -8,6 +8,7 @@ var lastSub = "";
 var changedAt = 0;
 var hasName = false;
 var hasSub = false;
+var lastDbg = "";
 
 function LocationHUD()
 {
@@ -16,12 +17,14 @@ changedAt = getTimer();
 _alpha = 0;
 }
 
-// Same as Modern Wait Menu's TextField.SetText: keep the field's own format (font/size/colour/align from the tag), " " for empty.
-function setText(field, value)
+// Write htmlText with the font face inline. Vanilla fields and CalendarUI do this: Scaleform only binds $EverywhereFont through the markup,
+// getTextFormat()/setTextFormat() round-trips lose it (text shows blank). " " for empty. Swap FACE to "Futura CondensedLight" to test alias resolution.
+var FACE = "$EverywhereFont";
+function setText(field, value, size, color)
 {
-var f = field.getTextFormat();
-field.text = (value == undefined || value == "") ? " " : value;
-field.setTextFormat(f);
+var v = (value == undefined || value == "") ? " " : String(value);
+v = v.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;");
+field.htmlText = '<p align="right"><font face="' + FACE + '" size="' + size + '" color="' + color + '">' + v + '</font></p>';
 }
 
 function onEnterFrame()
@@ -40,7 +43,7 @@ _y = y0 + (r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY);
 
 if (r.LHUD_seq != undefined && r.LHUD_seq != lastSeq) {
 lastSeq = r.LHUD_seq;
-setText(tf, r.LHUD_name); setText(tfShadow, r.LHUD_name); hasName = r.LHUD_name != undefined && r.LHUD_name != "";
+setText(tf, r.LHUD_name, 22, "#FFFFFF"); setText(tfShadow, r.LHUD_name, 22, "#000000"); hasName = r.LHUD_name != undefined && r.LHUD_name != "";
 changedAt = getTimer();
 _alpha = 0; // fade the new name in
 }
@@ -48,7 +51,7 @@ _alpha = 0; // fade the new name in
 var sub = r.LHUD_sub == undefined ? "" : r.LHUD_sub;
 if (sub != lastSub) {
 lastSub = sub;
-setText(tfSub, sub); setText(tfSubShadow, sub); hasSub = sub != "";
+setText(tfSub, sub, 13, "#A8D5A2"); setText(tfSubShadow, sub, 13, "#000000"); hasSub = sub != "";
 }
 
 var target = 0;
@@ -68,5 +71,9 @@ bg._y = -6;
 bg._visible = r.LHUD_bg == 1;
 bg._alpha = r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha;
 _alpha += (target - _alpha) * 0.15;
+
+// Read back by LocationHUD.dll (Tick) into LocationHUD.log.
+var dbg = "w=" + tf.textWidth + " h=" + tf.textHeight + " a=" + Math.round(_alpha) + " font=" + tf.getTextFormat().font + " text=" + tf.text;
+if (dbg != lastDbg) { lastDbg = dbg; r.LHUD_dbg = dbg; }
 }
 }

@@ -295,8 +295,22 @@ namespace
     };
 
     // Runs on the main thread every ~250 ms: combat/sneak hiding and the "Cleared" tag.
+    // 0.6.9 diagnostic: log what the SWF reports about its text field (width, alpha, font) whenever it changes.
+    void LogSwfDebug()
+    {
+        static std::string last;
+        const auto ui = RE::UI::GetSingleton();
+        const auto hud = ui ? ui->GetMenu(RE::HUDMenu::MENU_NAME) : nullptr;
+        RE::GFxValue v;
+        if (hud && hud->uiMovie && hud->uiMovie->GetVariable(&v, "_root.LHUD_dbg") && v.IsString() && last != v.GetString()) {
+            last = v.GetString();
+            SKSE::log::info("SWF: {}", last);
+        }
+    }
+
     void Tick()
     {
+        LogSwfDebug();
         const auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return;
