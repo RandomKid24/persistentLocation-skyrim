@@ -148,3 +148,291 @@ What we reused vs skipped:
 - Only one class here (`LocationHUD extends MovieClip`), so no dependency classes need compiling.
 
 If a new mod needs UI components, pull the matching `__Packages.gfx.*` classes from SkyUI's SDK sources and add each as another empty-sprite + export + DoInitAction triple, dependencies first.
+
+## 11. SWF binary reference (what `make_base_swf.py` writes)
+
+All numbers little-endian. Positions/sizes inside tags are **twips** (1 px = 20 twips).
+
+**File header:** `"FWS"` (uncompressed), version byte `8`, u32 total length, `FrameSize` RECT (`0..1280*20`, `0..720*20`), frame rate as 8.8 fixed (`30<<8`), u16 frame count (`1`). Then tags. Skyrim's HUD is authored at 1280x720.
+
+**Tag header:** u16 = `(code << 6) | length`. If length >= 63 use length field `63` and follow with a u32 real length ("long form"). The `tag()` helper does both.
+
+| Code | Tag | Used for |
+|---|---|---|
+| 69 | FileAttributes | u32 `0` = AS2 (bit 3 would be AS3) |
+| 9 | SetBackgroundColor | 3 bytes RGB |
+| 32 | DefineShape3 | banner gradient + rule lines (vector, with alpha) |
+| 37 | DefineEditText | the 4 text fields |
+| 39 | DefineSprite | symbols (body = u16 id, u16 frame count, child tags, End) |
+| 26 | PlaceObject2 | put a character at a depth with a name |
+| 12 | DoAction | frame script (`07 00` = `stop()` + end) |
+| 56 | ExportAssets | u16 count, then (u16 id, string name) pairs |
+| 59 | DoInitAction | u16 sprite id, then bytecode, `00` end |
+| 1 | ShowFrame | end of a frame |
+| 0 | End | end of sprite / file |
+
+**RECT:** 5-bit field width `n`, then 4 signed values (xmin, xmax, ymin, ymax) of `n` bits, padded to a byte. `nbits()` picks `n` (bit length + sign).
+
+**MATRIX** (`matrix()`): has-scale bit (+ 5-bit width, then two 16.16 fixed values), has-rotate bit (0), 5-bit translate width, tx, ty (twips). Scale 1.0 = `65536`.
+
+**PlaceObject2** flags `0x02` HasCharacter | `0x04` HasMatrix | `0x20` HasName; body = flags, u16 depth, u16 character id, matrix, name (zero-terminated). The **name** is what the class reads (`bg`, `tf`, ...).
+
+**DefineEditText** (`edit_text()`): id, bounds RECT, then two flag bytes:
+- byte 1: `0x80` HasText, `0x08` ReadOnly, `0x04` HasTextColor, `0x01` HasFont
+- byte 2: `0x20` HasLayout, `0x10` NotSelectable, `0x02` HTML, `0x01` UseOutlines
+
+then font id + height (twips), RGBA colour, layout (align `1` = right, margins, indent, leading), variable name (empty), initial text. Text is HTML: `<p align="right"><font face="$EverywhereFont" size="22" color="#FFFFFF">...</font></p>`. The font id (`421`) points to nothing; Scaleform resolves the font by the `face` name, and `$EverywhereFont` is a game font alias that maps to the user's configured font (so non-English fonts work).
+
+**DefineShape3 gradient rectangle** (`grad_rect()`): 1 fill style, type `0x10` = linear gradient; gradient matrix maps the 32768-unit gradient square onto the rectangle (scale = `W/32768`, `H/32768`, translate to centre); then stop count and per-stop `ratio (0-255)` + RGBA; no line styles; style bits `1 fill, 0 line`; one style-change record (MoveTo 0,0 + FillStyle1); four straight edge records (right, down, left, up); end record. Stops in use: banner `0 -> a0`, `90 -> a217`, `235 -> a230`, `255 -> a0` (fades at both ends); rule lines are 1 px high with a centre-bright stop.
+
+**Bytecode** (`push()`, `register_class()`): ActionPush `96`, u16 length, then typed items: `00` = string (zero-terminated), `07` = int32. Ops: `1C` GetVariable, `52` CallMethod, `17` Pop. Full sequence in section 10. Longer logic is never hand-assembled: it is written as AS2 and compiled by FFDec.
+
+## 12. FFDec notes (observed, not exhaustive)
+
+Observed with FFDec 26.6.0 compiling `swf/LocationHUD.as`:
+- Class compiled with no errors: constructor with `super()`, field initialisers, methods, `onEnterFrame`, `Stage["visibleRect"]`, `TextFormat`, `getTimer()`, `Math.max`, `textWidth`, bare instance names (`tf`, `bg`).
+- When decompiling, an untyped field with no initialiser (`var fmt;`) is not shown; the compiled code is still fine (it is assigned in the constructor).
+- A placeholder `DoInitAction` with no code exports as an empty `__Packages/<Class>.as`; that is the slot you overwrite.
+- `-importScript` overwrites a slot in place; the `registerClass` init action on the symbol sprite is untouched and survives (its size changes slightly because FFDec recompiles it).
+- Not tested: multi-class packages, `import`, interfaces, static members, typed instance declarations (`var tf:TextField;`). If you use them and the build fails or the class doesn't run, simplify first.
+
+## 13. Known unknowns
+
+- v0.6.4 has **not** been confirmed running in Skyrim. The earlier v0.6.0 build used `__Packages` too and did not run; the cause was not isolated (suspected: missing `registerClass` init action). If you hit the same, use the frame-script fallback (v0.6.3): put the same code into the sprite's frame-1 `DoAction` as plain statements (no `class` wrapper) and drop the `__Packages` / `registerClass` tags.
+- Whether `Object.registerClass` binding timing works for a clip created via `createEmptyMovieClip` + `loadMovie` in the HUD is exactly what in-game testing has to prove.
+
+## Appendix A. Full class source (`swf/LocationHUD.as`)
+
+Copied from the repo; if they differ, the repo wins.
+
+```actionscript
+// Class bound to the LocationHUD_id sprite via Object.registerClass (DoInitAction), like SkyUI / Modern Wait Menu.
+// Compiled by FFDec into __Packages.LocationHUD. Instances in the sprite: bg, tf, tfShadow, tfSub, tfSubShadow.
+// Settings come from _root.LHUD_* (written by LocationHUD.dll).
+class LocationHUD extends MovieClip
+{
+var lastSeq = -1;
+var lastSub = "";
+var changedAt = 0;
+var fmt;
+
+function LocationHUD()
+{
+super();
+fmt = new TextFormat();
+fmt.font = "$EverywhereFont"; // only the font name is set in code; size/colour/alignment come from the tags
+changedAt = getTimer();
+_alpha = 0;
+tf.text = ""; tfShadow.text = ""; tfSub.text = ""; tfSubShadow.text = "";
+}
+
+function setText(field, shadow, value)
+{
+field.text = value;
+shadow.text = value;
+field.setTextFormat(fmt);
+shadow.setTextFormat(fmt);
+}
+
+function onEnterFrame()
+{
+var r = _root;
+var vr = Stage["visibleRect"];
+var x0 = vr != undefined ? vr.x : 0;
+var y0 = vr != undefined ? vr.y : 0;
+var w = vr != undefined ? vr.width : 1280;
+
+var size = r.LHUD_size;
+var k = (size == undefined || size < 6 ? 22 : size) / 22;
+_xscale = _yscale = k * 100;
+_x = x0 + w - (r.LHUD_marginX == undefined ? 48 : r.LHUD_marginX) - 640 * k;
+_y = y0 + (r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY);
+
+if (r.LHUD_seq != undefined && r.LHUD_seq != lastSeq) {
+lastSeq = r.LHUD_seq;
+setText(tf, tfShadow, r.LHUD_name);
+changedAt = getTimer();
+_alpha = 0; // fade the new name in
+}
+
+var sub = r.LHUD_sub == undefined ? "" : r.LHUD_sub;
+if (sub != lastSub) {
+lastSub = sub;
+setText(tfSub, tfSubShadow, sub);
+}
+
+var target = 0;
+if (r.LHUD_show == 1 && tf.text != "" && r.LHUD_hide != 1) {
+target = 100;
+if (r.LHUD_dimDelay > 0 && getTimer() - changedAt > r.LHUD_dimDelay * 1000) {
+target = r.LHUD_dimAlpha == undefined ? 35 : r.LHUD_dimAlpha;
+}
+}
+
+// Fit the banner to the text: right edge fixed at x=650 (text is right-aligned to 640), grows left with the widest line; taller when the sub line is shown.
+var tw = Math.max(tf.textWidth, tfSub.textWidth);
+bg._width = Math.max(tw + 120, 160);
+bg._height = tfSub.text == "" ? 42 : 58;
+bg._x = 650 - bg._width;
+bg._y = -6;
+bg._visible = r.LHUD_bg == 1;
+bg._alpha = r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha;
+_alpha += (target - _alpha) * 0.15;
+}
+}
+```
+
+## Appendix B. Full generator source (`tools/make_base_swf.py`)
+
+Copied from the repo; if they differ, the repo wins.
+
+```python
+"""Writes the LocationHUD base SWF (AS2, v8, 1280x720) laid out like a Flash-authored mod SWF:
+  1 DefineShape banner (sprite "bg", toggled from the INI) + 4 DefineEditText fields (name + "Cleared", each with a shadow)
+  sprite LocationHUD_id (exported) holds them as named instances; its frame-1 DoAction is just stop()
+  logic lives in class LocationHUD (swf/LocationHUD.as) -> empty sprite 8 + ExportAssets "__Packages.LocationHUD" + DoInitAction(8),
+  bound by DoInitAction(7) = Object.registerClass("LocationHUD_id", LocationHUD), the same layout as Modern Wait Menu / SkyUI
+Usage: make_base_swf.py out.swf
+"""
+import struct
+import sys
+
+
+class Bits:
+    def __init__(self):
+        self.s = ""
+
+    def u(self, v, n):
+        self.s += format(v & ((1 << n) - 1), f"0{n}b")
+
+    def sb(self, v, n):
+        self.u(v, n)
+
+    def bytes(self):
+        s = self.s + "0" * (-len(self.s) % 8)
+        return int(s, 2).to_bytes(len(s) // 8, "big") if s else b""
+
+
+def nbits(*vals):
+    return max(max(abs(v).bit_length() for v in vals), 1) + 1
+
+
+def rect(x0, x1, y0, y1):
+    n = nbits(x0, x1, y0, y1)
+    b = Bits()
+    b.u(n, 5)
+    for v in (x0, x1, y0, y1):
+        b.sb(v, n)
+    return b.bytes()
+
+
+def tag(code, body=b""):
+    if len(body) < 63:
+        return struct.pack("<H", (code << 6) | len(body)) + body
+    return struct.pack("<HI", (code << 6) | 63, len(body)) + body
+
+
+def matrix(tx, ty, scale=None, sy=None):
+    b = Bits()
+    if scale:
+        b.u(1, 1)
+        b.u(31, 5)
+        b.sb(int(scale * 65536), 31)
+        b.sb(int((sy or scale) * 65536), 31)
+    else:
+        b.u(0, 1)
+    b.u(0, 1)  # no rotate
+    n = nbits(tx, ty)
+    b.u(n, 5)
+    b.sb(tx, n)
+    b.sb(ty, n)
+    return b.bytes()
+
+
+def edit_text(cid, w, h, rgb, size, text):
+    """Like Edge UI's fields: HTML, font by name (game resolves $EverywhereFont), size/colour/align in the tag."""
+    hexc = "#%02X%02X%02X" % tuple(rgb)
+    html = f'<p align="right"><font face="$EverywhereFont" size="{size}" color="{hexc}">{text}</font></p>'
+    body = struct.pack("<H", cid) + rect(0, w * 20, 0, h * 20)
+    body += bytes([0x80 | 0x08 | 0x04 | 0x01, 0x20 | 0x10 | 0x02 | 0x01])  # HasText ReadOnly HasColor HasFont ; Layout NoSelect HTML Outlines
+    body += struct.pack("<HH", 421, size * 20)                              # font id (resolved by name), height in twips
+    body += bytes(rgb) + b"\xff"
+    body += struct.pack("<BHHHh", 1, 0, 0, 0, 0)                            # align right, margins, indent, leading
+    body += b"\x00" + html.encode() + b"\x00"                              # variable name, initial text
+    return tag(37, body)
+
+
+def grad_rect(cid, w, h, stops):
+    """DefineShape3: w x h px rectangle with a left-to-right linear gradient. stops = [(ratio 0-255, (r,g,b,a))]. Vector only, no bitmap."""
+    W, H = w * 20, h * 20
+    b = Bits()
+    b.u(1, 8); b.u(0x10, 8)                                  # 1 fill style: linear gradient
+    for byte in matrix(W // 2, H // 2, W / 32768, H / 32768): b.u(byte, 8)
+    b.u(0, 4); b.u(len(stops), 4)                            # spread+interp (2+2 bits), stop count
+    for ratio, rgba in stops:
+        b.u(ratio, 8)
+        for c in rgba: b.u(c, 8)
+    b.u(0, 8)                                                # no line styles
+    b.u(1, 4); b.u(0, 4)                                     # 1 fill bit, 0 line bits
+    b.u(0, 1); b.u(0b00101, 5)                               # style change: FillStyle1 + MoveTo
+    b.u(2, 5); b.sb(0, 2); b.sb(0, 2); b.u(1, 1)             # moveTo 0,0 ; fill1 = style 1
+    n = nbits(W, H)
+    for dx, dy in ((W, 0), (0, H), (-W, 0), (0, -H)):
+        b.u(1, 1); b.u(1, 1); b.u(n - 2, 4); b.u(1, 1); b.sb(dx, n); b.sb(dy, n)
+    b.u(0, 6)                                                # end
+    return tag(32, struct.pack("<H", cid) + rect(0, W, 0, H) + b.bytes())
+
+def place(depth, cid, name, x=0, y=0, sx=None, sy=None):
+    return tag(26, struct.pack("<BHH", 0x02 | 0x04 | 0x20, depth, cid) + matrix(x, y, sx, sy) + name.encode() + b"\x00")
+
+
+def sprite(cid, children, frames=1):
+    body = struct.pack("<HH", cid, frames) + b"".join(children)
+    return tag(39, body + tag(0))
+
+
+def export(cid, name):
+    return tag(56, struct.pack("<HH", 1, cid) + name.encode() + b"\x00")
+
+
+def init_action(sprite_id, code=b""):
+    return tag(59, struct.pack("<H", sprite_id) + code + b"\x00")
+
+
+def push(*items):
+    """ActionPush of ints / strings."""
+    body = b"".join(b"\x07" + struct.pack("<I", i) if isinstance(i, int) else b"\x00" + i.encode() + b"\x00" for i in items)
+    return b"\x96" + struct.pack("<H", len(body)) + body
+
+
+def register_class(linkage, cls):
+    """Object.registerClass(linkage, cls), same bytes Flash emits (see Modern Wait Menu)."""
+    return push(cls) + b"\x1c" + push(linkage) + push(2, "Object") + b"\x1c" + push("registerClass") + b"\x52\x17"
+
+
+BG_W, BG_H, BG_X, BG_Y = 400, 58, 250, -5        # compact banner hugging the text (text ends at x=640); fades out to the left
+label = sprite(7, [
+    place(0, 10, "bg", BG_X * 20, BG_Y * 20),
+    place(1, 3, "tfShadow", 1 * 20, 1 * 20), place(2, 4, "tf", 0, 0),
+    place(3, 5, "tfSubShadow", 1 * 20, 32 * 20), place(4, 6, "tfSub", 0, 31 * 20),
+    tag(12, b"\x07\x00"),                  # frame-1 DoAction: stop()  (ActionStop, end)
+    tag(1),
+])
+
+body = rect(0, 1280 * 20, 0, 720 * 20) + struct.pack("<HH", 30 << 8, 1)
+body += tag(69, struct.pack("<I", 0))   # FileAttributes (AS2)
+body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
+body += edit_text(3, 640, 40, (0, 0, 0), 22, "") + edit_text(4, 640, 40, (255, 255, 255), 22, "")
+body += edit_text(5, 640, 24, (0, 0, 0), 13, "") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, "")
+body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235, (0, 0, 0, 230)), (255, (0, 0, 0, 0))])
+body += grad_rect(11, BG_W, 1, [(0, (169, 169, 169, 0)), (128, (169, 169, 169, 160)), (255, (169, 169, 169, 0))])
+body += sprite(10, [place(1, 9, "panel"), place(2, 11, "ruleTop", 0, 0), place(3, 11, "ruleBottom", 0, (BG_H - 1) * 20), tag(1)])
+body += label + export(7, "LocationHUD_id")
+body += tag(39, struct.pack("<HH", 8, 1) + tag(1) + tag(0))                 # empty sprite 8 = class package holder
+body += export(8, "__Packages.LocationHUD") + init_action(8)                 # DoInitAction(8): FFDec compiles swf/LocationHUD.as into it
+body += init_action(7, register_class("LocationHUD_id", "LocationHUD"))
+body += place(1, 7, "label") + tag(1) + tag(0)
+
+out = struct.pack("<3sBI", b"FWS", 8, 8 + len(body)) + body
+open(sys.argv[1], "wb").write(out)
+```
