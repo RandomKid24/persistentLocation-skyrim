@@ -30,7 +30,7 @@ A top-right label (`Interface/LocationHUD.swf`) shows your current location and 
 Dims after a few seconds if you set `iDimAfterSeconds` (default 0 = stays at full brightness), can hide in combat/while sneaking, and shows "Cleared" under cleared dungeons (untested keyword list).
 If **Dynamic Location Popups** is installed, LocationHUD turns off its own popups and only keeps the label (see `docs/COMPATIBILITY.md`).
 
-Fixed in 7.0.0: the label's name text never showed in 0.6.x because the SWF code looked up its text fields in the wrong scope (see `CHANGELOG.md`). Not yet confirmed in game; if the name is still blank, send the `SWF:` line from `Documents/My Games/.../SKSE/LocationHUD.log`.
+Fixed in 7.0.0: the label's name text never showed in 0.6.x because the SWF code looked up its text fields in the wrong scope (see `CHANGELOG.md`). Confirmed working in game. If the name is blank for you, send the `SWF:` line from `Documents/My Games/.../SKSE/LocationHUD.log`.
 
 ## Skinning the label (UI modders)
 The SWF is laid out like a Flash-authored mod: four text fields (name, "Cleared", and a shadow for each) inside the exported sprite `LocationHUD_id`, driven by the AS2 class `LocationHUD` (bound to the sprite with `registerClass`). Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.

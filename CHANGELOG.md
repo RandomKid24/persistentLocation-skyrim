@@ -3,7 +3,7 @@
 ## 7.0.0
 **Where Tf Am I? (WTAI)**
 - Renamed (display name only): **Where Tf Am I? (WTAI)**. Files stay `LocationHUD.*`, so INI, save data and the log keep working. The SKSE Menu Framework page is now called "Where Tf Am I?".
-- **Real fix for the blank label name.** Proof from the compiled bytecode: FFDec's compiler turns a bare `tf` into `GetVariable "tf"` (looked up in the wrong scope, gives `undefined`), not `this.tf`. So 0.6.3-0.6.9 wrote the name into nothing; the in-game log showed `text=undefined w=undefined`. The font name `FACE` and the `setText(...)` call had the same bug. Every member, child and property in `swf/LocationHUD.as` is now `this.x`, and the recompiled bytecode has no bare member lookups left. Earlier "text" fixes (0.6.6-0.6.9) were all behind this bug. Not yet confirmed in game.
+- **Real fix for the blank label name.** Proof from the compiled bytecode: FFDec's compiler turns a bare `tf` into `GetVariable "tf"` (looked up in the wrong scope, gives `undefined`), not `this.tf`. So 0.6.3-0.6.9 wrote the name into nothing; the in-game log showed `text=undefined w=undefined`. The font name `FACE` and the `setText(...)` call had the same bug. Every member, child and property in `swf/LocationHUD.as` is now `this.x`, and the recompiled bytecode has no bare member lookups left. Earlier "text" fixes (0.6.6-0.6.9) were all behind this bug. Confirmed working in game.
 - The label no longer dims by default: `iDimAfterSeconds=0` (set it back to e.g. 8 to dim).
 - Diagnostic line now also logs `kids=` (children found on the clip) and `tfType=`.
 - Guide: new rule "always write `this.x`" and updated debugging steps.
