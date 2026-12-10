@@ -1,8 +1,9 @@
 # Changelog
 
 ## 0.6.4
-- SWF rebuilt in the layout of Modern Wait Menu / SkyUI: logic is class `LocationHUD` in `__Packages` (`DoInitAction`), bound to the exported sprite `LocationHUD_id` by a `DoInitAction` `Object.registerClass`; the sprite's frame-1 `DoAction` is only `stop()`. Untested in-game; if the label stays blank, the 0.6.3 frame-script build is the fallback.
-- Banner now fits the text: width follows the longer of name / "Cleared" line, height follows whether the sub line is shown.
+- Label SWF rebuilt the way SkyUI / Modern Wait Menu are built: the code is a proper class (`LocationHUD`) in the SWF's scripts section, linked to the label with `registerClass`. The label's own frame script is only `stop()`.
+- The background banner now resizes to fit the text: wider for long names, taller when the "Cleared" line is showing.
+- Untested in-game. If the label stays blank, go back to 0.6.3.
 
 ## 0.6.3
 - Fix: label showed the placeholder text "Location Name"/"Cleared" and ignored the SKSE Menu page. The `registerClass`/`__Packages` binding never ran in Skyrim, so the script was dead. Logic now lives in the label sprite's frame-1 script; placeholder text is empty.
