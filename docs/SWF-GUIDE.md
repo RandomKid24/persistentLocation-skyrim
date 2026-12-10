@@ -232,7 +232,6 @@ Observed with FFDec 26.6.0 compiling `swf/LocationHUD.as`:
 
 ## 13. Known unknowns
 
-- Proven in game: `loadMovie` into the HUD, `__Packages` class, `registerClass` binding, `_root.LHUD_*` polling, banner resize/fade.
 - Proven in game (v7.0.0): `loadMovie` into the HUD, `__Packages` class, `registerClass` binding, `_root.LHUD_*` polling, banner resize/fade, and text rendering via `htmlText` with inline `$EverywhereFont` (once the field is reached with `this.tf`). The earlier font theories were never the problem.
 - The 0.6.0 `__Packages` build that "did not run" was not isolated; later builds show the binding works.
 
