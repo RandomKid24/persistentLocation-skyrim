@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.6.4
-- Label SWF rebuilt the way SkyUI / Modern Wait Menu are built: the code is a proper class (`LocationHUD`) in the SWF's scripts section, linked to the label with `registerClass`. The label's own frame script is only `stop()`.
+- Label SWF rebuilt the way SkyUI / Modern Wait Menu are built: the code is a proper class (`LocationHUD`) in the SWF's scripts section, linked to the label with `registerClass`. The label's frame script now only has a small `stop()` (an example, not required).
 - The background banner now resizes to fit the text: wider for long names, taller when the "Cleared" line is showing.
 - Untested in-game. If the label stays blank, go back to 0.6.3.
 

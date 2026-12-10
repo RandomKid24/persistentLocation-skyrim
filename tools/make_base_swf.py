@@ -1,6 +1,6 @@
 """Writes the LocationHUD base SWF (AS2, v8, 1280x720) laid out like a Flash-authored mod SWF:
   1 DefineShape banner (sprite "bg", toggled from the INI) + 4 DefineEditText fields (name + "Cleared", each with a shadow)
-  sprite LocationHUD_id (exported) holds them as named instances; its frame-1 DoAction is just stop()
+  sprite LocationHUD_id (exported) holds them as named instances; its frame-1 DoAction is a small stop() (optional example)
   logic lives in class LocationHUD (swf/LocationHUD.as) -> empty sprite 8 + ExportAssets "__Packages.LocationHUD" + DoInitAction(8),
   bound by DoInitAction(7) = Object.registerClass("LocationHUD_id", LocationHUD), the same layout as Modern Wait Menu / SkyUI
 Usage: make_base_swf.py out.swf
