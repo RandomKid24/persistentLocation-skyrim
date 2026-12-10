@@ -1,7 +1,8 @@
 """Writes the LocationHUD base SWF (AS2, v8, 1280x720) laid out like a Flash-authored mod SWF:
   1 DefineShape banner (sprite "bg", toggled from the INI) + 4 DefineEditText fields (name + "Cleared", each with a shadow)
-  sprite LocationHUD_id (exported) holds them as named instances; its frame-1 DoAction (swf/LocationHUD.as) drives them
-  root: one placed instance, no root script (registerClass/__Packages did not bind in Skyrim's Scaleform)
+  sprite LocationHUD_id (exported) holds them as named instances; its frame-1 DoAction is just stop()
+  logic lives in class LocationHUD (swf/LocationHUD.as) -> empty sprite 8 + ExportAssets "__Packages.LocationHUD" + DoInitAction(8),
+  bound by DoInitAction(7) = Object.registerClass("LocationHUD_id", LocationHUD), the same layout as Modern Wait Menu / SkyUI
 Usage: make_base_swf.py out.swf
 """
 import struct
@@ -105,8 +106,19 @@ def export(cid, name):
     return tag(56, struct.pack("<HH", 1, cid) + name.encode() + b"\x00")
 
 
-def init_action(sprite_id):
-    return tag(59, struct.pack("<H", sprite_id) + b"\x00")
+def init_action(sprite_id, code=b""):
+    return tag(59, struct.pack("<H", sprite_id) + code + b"\x00")
+
+
+def push(*items):
+    """ActionPush of ints / strings."""
+    body = b"".join(b"\x07" + struct.pack("<I", i) if isinstance(i, int) else b"\x00" + i.encode() + b"\x00" for i in items)
+    return b"\x96" + struct.pack("<H", len(body)) + body
+
+
+def register_class(linkage, cls):
+    """Object.registerClass(linkage, cls), same bytes Flash emits (see Modern Wait Menu)."""
+    return push(cls) + b"\x1c" + push(linkage) + push(2, "Object") + b"\x1c" + push("registerClass") + b"\x52\x17"
 
 
 BG_W, BG_H, BG_X, BG_Y = 400, 58, 250, -5        # compact banner hugging the text (text ends at x=640); fades out to the left
@@ -114,7 +126,7 @@ label = sprite(7, [
     place(0, 10, "bg", BG_X * 20, BG_Y * 20),
     place(1, 3, "tfShadow", 1 * 20, 1 * 20), place(2, 4, "tf", 0, 0),
     place(3, 5, "tfSubShadow", 1 * 20, 32 * 20), place(4, 6, "tfSub", 0, 31 * 20),
-    tag(12, b"\x00"),                       # DoAction placeholder, FFDec fills it with swf/LocationHUD.as
+    tag(12, b"\x07\x00"),                  # frame-1 DoAction: stop()  (ActionStop, end)
     tag(1),
 ])
 
@@ -127,6 +139,9 @@ body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235,
 body += grad_rect(11, BG_W, 1, [(0, (169, 169, 169, 0)), (128, (169, 169, 169, 160)), (255, (169, 169, 169, 0))])
 body += sprite(10, [place(1, 9, "panel"), place(2, 11, "ruleTop", 0, 0), place(3, 11, "ruleBottom", 0, (BG_H - 1) * 20), tag(1)])
 body += label + export(7, "LocationHUD_id")
+body += tag(39, struct.pack("<HH", 8, 1) + tag(1) + tag(0))                 # empty sprite 8 = class package holder
+body += export(8, "__Packages.LocationHUD") + init_action(8)                 # DoInitAction(8): FFDec compiles swf/LocationHUD.as into it
+body += init_action(7, register_class("LocationHUD_id", "LocationHUD"))
 body += place(1, 7, "label") + tag(1) + tag(0)
 
 out = struct.pack("<3sBI", b"FWS", 8, 8 + len(body)) + body
