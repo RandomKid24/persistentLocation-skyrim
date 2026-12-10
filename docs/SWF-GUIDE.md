@@ -37,6 +37,7 @@ Why the class must be bound via `registerClass` in a `DoInitAction`: init action
 
 - `tools/make_base_swf.py`: writes the raw SWF tags with plain Python (`struct`, no deps): `DefineShape3` gradient (vector, no bitmap), `DefineEditText` fields, sprites, exports, `register_class()` bytecode (same bytes Flash emits), and an **empty** `DoInitAction` for the class.
 - `swf/LocationHUD.as`: the AS2 class source (real AS2 class syntax).
+- `tools/swf_dump.py`: lists a SWF's tags; use it to compare against a known good mod SWF.
 - `.github/workflows/build.yml`: builds the SWF with JPEXS FFDec, packages the zip.
 
 ## 4. Build pipeline (FFDec compiles the class)
@@ -107,3 +108,43 @@ movie->SetVariable("_root.MYMOD_name", "Riften", RE::GFxMovie::SetVarType::kNorm
 2. Write `swf/<Class>.as` with your logic; read your own `_root.<PREFIX>_*` variables.
 3. Copy the workflow's "Build SWF" step; change the class path and the grep marker.
 4. Write the C++ push code (section 5) with your variable prefix.
+
+## 10. What we copied from Modern Wait Menu (reference teardown)
+
+Source inspected: Modern Wait Menu 2.2.0, `Interface/sleepwaitmenu.swf` (SWF is zlib-compressed "CWS", version 15 AS2). Dump any SWF with `python3 tools/swf_dump.py file.swf`.
+
+Findings, in file order:
+
+1. `FileAttributes`, `SetBackgroundColor`, then shapes and small sprites (slider thumb/track), each exported with `ExportAssets` (`slider_thumb`, `slider_track`, `Slider`, `SleepWaitMenuObj`).
+2. One root `DoAction` (387 bytes) right after the main symbol: engine setup only (`gfxExtensions`, `Selection.alwaysEnableArrowKeys`, `Shared.GlobalFunc.InitExtensions`, `SetPlatform`). We don't need it for a HUD label; menus with input do.
+3. **Every class is the same 3-tag pattern**, one after another:
+   `DefineSprite (empty, 6 bytes)` + `ExportAssets "__Packages.<full.class.name>"` + `DoInitAction (sprite id, compiled class)`.
+   Classes included: `Shared.GlobalFunc`, `gfx.core.UIComponent`, `gfx.controls.Button`, `gfx.controls.Slider`, `SleepWaitMenu`, `mx.utils.Delegate`, `gfx.io.GameDelegate`, etc. Dependencies come first, the mod's own class after them.
+4. **Binding comes last**: one small `DoInitAction` per linked symbol, placed at the end just before the final `ShowFrame`. Sizes are 73-79 bytes, all the same shape:
+   `Object.registerClass("<linkage id>", <class>)` for `Slider`, `slider_track`, `slider_thumb` (class `gfx.controls.Button`/`Slider`) and `SleepWaitMenuObj` (class `SleepWaitMenu`).
+5. Sprite timelines only carry tiny `DoAction`s (2 bytes = `stop()`).
+6. The root places the main clip as an instance named `SleepWaitMenu_mc` and ends.
+
+Decoded `registerClass` init action (what `register_class()` in `make_base_swf.py` emits, byte for byte):
+
+```
+DoInitAction(spriteId):
+  Push "<class>"          ; 96 LL LL 00 <str>\0
+  GetVariable             ; 1C
+  Push "<linkageId>"
+  Push 2, "Object"        ; 07 02 00 00 00 | 00 "Object"\0   (arg count, then object name)
+  GetVariable             ; 1C
+  Push "registerClass"
+  CallMethod              ; 52
+  Pop                     ; 17
+  End
+```
+
+Stack logic: class and linkage id are pushed first, then the arg count `2` and `Object`; `CallMethod` pops method name, object, count, then the two args, so it runs `Object.registerClass(linkageId, class)`.
+
+What we reused vs skipped:
+- Reused: the 3-tag class pattern, the `registerClass` init action at the end, the `stop()` frame scripts, named instances inside the exported sprite.
+- Skipped (not needed for a HUD label): the root engine-setup `DoAction`, the Scaleform `gfx.*` component classes (`UIComponent`, `Button`, `Slider`, `FocusHandler`, `InputDelegate`), and `Shared.GlobalFunc`. Add them only if your mod needs buttons, sliders, focus or input handling.
+- Only one class here (`LocationHUD extends MovieClip`), so no dependency classes need compiling.
+
+If a new mod needs UI components, pull the matching `__Packages.gfx.*` classes from SkyUI's SDK sources and add each as another empty-sprite + export + DoInitAction triple, dependencies first.
