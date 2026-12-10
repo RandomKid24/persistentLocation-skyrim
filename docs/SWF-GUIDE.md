@@ -56,7 +56,7 @@ Local test (macOS/Linux): download `ffdec_<ver>.zip` from the JPEXS GitHub relea
 - Declare class fields with `var x = 0;` (untyped is fine). Instances placed in the sprite (`tf`, `bg`) can be used as bare names inside the class; FFDec accepts it.
 - Constructor must call `super();`.
 - Use `Stage["visibleRect"]` style access for engine-only members the compiler doesn't know.
-- Only set the font **name** in code (`"$EverywhereFont"`); size/colour/alignment stay in the EditText tag so UI modders can reskin in FFDec without code.
+- **Never replace a text field's format in code.** Change text like Modern Wait Menu's `TextField.SetText`: `var f = field.getTextFormat(); field.text = v; field.setTextFormat(f);`, with `" "` for empty. Font, size, colour and alignment live in the EditText tag (reskinnable in FFDec). A fresh `new TextFormat()` applied over the field, or `tf.text = ""` at startup, dropped the font and left only the banner visible (v0.6.0-0.6.7). Because empty is `" "`, track "has text" in your own variable, not `tf.text != ""`.
 - Keep logic in the class, never the frame script.
 
 ## 5. SKSE side (C++, CommonLibSSE-NG)
@@ -86,7 +86,7 @@ movie->SetVariable("_root.MYMOD_name", "Riften", RE::GFxMovie::SetVarType::kNorm
 - **Scale everything** with `_xscale = _yscale = k * 100` where `k = fontSize / authoredSize`.
 - **Fade** with easing: `_alpha += (target - _alpha) * 0.15`.
 - **Fit a background to its text:** after setting text, use `tf.textWidth` (and the other lines' widths), set `bg._width`, `bg._height`, and anchor the fixed edge (`bg._x = rightEdge - bg._width`). Make the background a sprite with a gradient fill (fade at the ends) so scaling looks fine.
-- **Don't let stray placeholder text show:** author EditText placeholders empty and blank them in the constructor too.
+- **Don't let stray placeholder text show:** author EditText placeholders as `" "` (a space) and never clear them in the constructor; set text only through the `setText` helper.
 
 ## 7. Release workflow
 
@@ -181,7 +181,7 @@ All numbers little-endian. Positions/sizes inside tags are **twips** (1 px = 20 
 - byte 1: `0x80` HasText, `0x08` ReadOnly, `0x04` HasTextColor, `0x01` HasFont
 - byte 2: `0x20` HasLayout, `0x10` NotSelectable, `0x02` HTML, `0x01` UseOutlines
 
-then font id + height (twips), RGBA colour, layout (align `1` = right, margins, indent, leading), variable name (empty), initial text. Text is HTML: `<p align="right"><font face="$EverywhereFont" size="22" color="#FFFFFF">...</font></p>`. The font id (`421`) must be bound by an `ImportAssets2` tag (type 71: `gfxfontlib.swf\0`, `01 00`, count `1`, id `421`, name `$EverywhereFont\0`), exactly as Edge UI does. Without it the fields have no glyphs and render nothing (the v0.6.0-0.6.6 bug). `$EverywhereFont` maps to the user's configured font, so non-English fonts work.
+then font id + height (twips), RGBA colour, layout (align `1` = right, margins, indent, leading), variable name (empty), initial text. Text is HTML: `<p align="right"><font face="$EverywhereFont" size="22" color="#FFFFFF">...</font></p>`. The font id (`421`) must be bound by an `ImportAssets2` tag (type 71: `gfxfontlib.swf\0`, `01 00`, count `1`, id `421`, name `$EverywhereFont\0`), exactly as Edge UI does. Without it the fields have no glyphs. Keep the field's own format when changing text (see AS2 compile notes). `$EverywhereFont` maps to the user's configured font, so non-English fonts work.
 
 **DefineShape3 gradient rectangle** (`grad_rect()`): 1 fill style, type `0x10` = linear gradient; gradient matrix maps the 32768-unit gradient square onto the rectangle (scale = `W/32768`, `H/32768`, translate to centre); then stop count and per-stop `ratio (0-255)` + RGBA; no line styles; style bits `1 fill, 0 line`; one style-change record (MoveTo 0,0 + FillStyle1); four straight edge records (right, down, left, up); end record. Stops in use: banner `0 -> a0`, `90 -> a217`, `235 -> a230`, `255 -> a0` (fades at both ends); rule lines are 1 px high with a centre-bright stop.
 
@@ -191,7 +191,7 @@ then font id + height (twips), RGBA colour, layout (align `1` = right, margins, 
 
 Observed with FFDec 26.6.0 compiling `swf/LocationHUD.as`:
 - Class compiled with no errors: constructor with `super()`, field initialisers, methods, `onEnterFrame`, `Stage["visibleRect"]`, `TextFormat`, `getTimer()`, `Math.max`, `textWidth`, bare instance names (`tf`, `bg`).
-- When decompiling, an untyped field with no initialiser (`var fmt;`) is not shown; the compiled code is still fine (it is assigned in the constructor).
+- When decompiling, an untyped field with no initialiser is not shown; the compiled code is still fine (assign it in the constructor).
 - A placeholder `DoInitAction` with no code exports as an empty `__Packages/<Class>.as`; that is the slot you overwrite.
 - `-importScript` overwrites a slot in place; the `registerClass` init action on the symbol sprite is untouched and survives (its size changes slightly because FFDec recompiles it).
 - Not tested: multi-class packages, `import`, interfaces, static members, typed instance declarations (`var tf:TextField;`). If you use them and the build fails or the class doesn't run, simplify first.
@@ -214,24 +214,22 @@ class LocationHUD extends MovieClip
 var lastSeq = -1;
 var lastSub = "";
 var changedAt = 0;
-var fmt;
+var hasName = false;
+var hasSub = false;
 
 function LocationHUD()
 {
 super();
-fmt = new TextFormat();
-fmt.font = "$EverywhereFont"; // only the font name is set in code; size/colour/alignment come from the tags
 changedAt = getTimer();
 _alpha = 0;
-tf.text = ""; tfShadow.text = ""; tfSub.text = ""; tfSubShadow.text = "";
 }
 
-function setText(field, shadow, value)
+// Same as Modern Wait Menu's TextField.SetText: keep the field's own format (font/size/colour/align from the tag), " " for empty.
+function setText(field, value)
 {
-field.text = value;
-shadow.text = value;
-field.setTextFormat(fmt);
-shadow.setTextFormat(fmt);
+var f = field.getTextFormat();
+field.text = (value == undefined || value == "") ? " " : value;
+field.setTextFormat(f);
 }
 
 function onEnterFrame()
@@ -250,7 +248,7 @@ _y = y0 + (r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY);
 
 if (r.LHUD_seq != undefined && r.LHUD_seq != lastSeq) {
 lastSeq = r.LHUD_seq;
-setText(tf, tfShadow, r.LHUD_name);
+setText(tf, r.LHUD_name); setText(tfShadow, r.LHUD_name); hasName = r.LHUD_name != undefined && r.LHUD_name != "";
 changedAt = getTimer();
 _alpha = 0; // fade the new name in
 }
@@ -258,11 +256,11 @@ _alpha = 0; // fade the new name in
 var sub = r.LHUD_sub == undefined ? "" : r.LHUD_sub;
 if (sub != lastSub) {
 lastSub = sub;
-setText(tfSub, tfSubShadow, sub);
+setText(tfSub, sub); setText(tfSubShadow, sub); hasSub = sub != "";
 }
 
 var target = 0;
-if (r.LHUD_show == 1 && tf.text != "" && r.LHUD_hide != 1) {
+if (r.LHUD_show == 1 && hasName && r.LHUD_hide != 1) {
 target = 100;
 if (r.LHUD_dimDelay > 0 && getTimer() - changedAt > r.LHUD_dimDelay * 1000) {
 target = r.LHUD_dimAlpha == undefined ? 35 : r.LHUD_dimAlpha;
@@ -272,7 +270,7 @@ target = r.LHUD_dimAlpha == undefined ? 35 : r.LHUD_dimAlpha;
 // Fit the banner to the text: right edge fixed at x=650 (text is right-aligned to 640), grows left with the widest line; taller when the sub line is shown.
 var tw = Math.max(tf.textWidth, tfSub.textWidth);
 bg._width = Math.max(tw + 120, 160);
-bg._height = tfSub.text == "" ? 42 : 58;
+bg._height = !hasSub ? 42 : 58;
 bg._x = 650 - bg._width;
 bg._y = -6;
 bg._visible = r.LHUD_bg == 1;
@@ -421,8 +419,10 @@ label = sprite(7, [
 body = rect(0, 1280 * 20, 0, 720 * 20) + struct.pack("<HH", 30 << 8, 1)
 body += tag(69, struct.pack("<I", 0))   # FileAttributes (AS2)
 body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
-body += edit_text(3, 640, 40, (0, 0, 0), 22, "") + edit_text(4, 640, 40, (255, 255, 255), 22, "")
-body += edit_text(5, 640, 24, (0, 0, 0), 13, "") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, "")
+# ImportAssets2: pull the game font into id 421 (same as Edge UI); without it the text fields have no glyphs and draw nothing.
+body += tag(71, b"gfxfontlib.swf\x00" + bytes([1, 0]) + struct.pack("<HH", 1, 421) + b"$EverywhereFont\x00")
+body += edit_text(3, 640, 40, (0, 0, 0), 22, " ") + edit_text(4, 640, 40, (255, 255, 255), 22, " ")
+body += edit_text(5, 640, 24, (0, 0, 0), 13, " ") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, " ")
 body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235, (0, 0, 0, 230)), (255, (0, 0, 0, 0))])
 body += grad_rect(11, BG_W, 1, [(0, (169, 169, 169, 0)), (128, (169, 169, 169, 160)), (255, (169, 169, 169, 0))])
 body += sprite(10, [place(1, 9, "panel"), place(2, 11, "ruleTop", 0, 0), place(3, 11, "ruleBottom", 0, (BG_H - 1) * 20), tag(1)])
