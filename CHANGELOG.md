@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.7
+- Real fix for invisible label text: the SWF never imported the game font. Added the `ImportAssets2` tag (`$EverywhereFont` from `gfxfontlib.swf`, same as Edge UI), so the text fields now have glyphs. Untested in-game.
+
 ## 0.6.6
 - Fix: label text invisible (only the banner showed). `setText` now sets size, colour and alignment explicitly instead of only the font. Untested in-game.
 

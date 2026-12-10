@@ -132,6 +132,8 @@ label = sprite(7, [
 body = rect(0, 1280 * 20, 0, 720 * 20) + struct.pack("<HH", 30 << 8, 1)
 body += tag(69, struct.pack("<I", 0))   # FileAttributes (AS2)
 body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
+# ImportAssets2: pull the game font into id 421 (same as Edge UI); without it the text fields have no glyphs and draw nothing.
+body += tag(71, b"gfxfontlib.swf\x00" + bytes([1, 0]) + struct.pack("<HH", 1, 421) + b"$EverywhereFont\x00")
 body += edit_text(3, 640, 40, (0, 0, 0), 22, "") + edit_text(4, 640, 40, (255, 255, 255), 22, "")
 body += edit_text(5, 640, 24, (0, 0, 0), 13, "") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, "")
 body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235, (0, 0, 0, 230)), (255, (0, 0, 0, 0))])
