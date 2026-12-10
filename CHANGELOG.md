@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5
+- Removed the pointless `stop()` frame script from the label sprite (it has one frame, so it did nothing). No change in behaviour.
+- Added `docs/SWF-GUIDE.md`: full guide to building a Skyrim SWF mod (layout, bytes, build, SKSE side) plus `tools/swf_dump.py`.
+
 ## 0.6.4
 - Label SWF rebuilt the way SkyUI / Modern Wait Menu are built: the code is a proper class (`LocationHUD`) in the SWF's scripts section, linked to the label with `registerClass`. The label's frame script now only has a small `stop()` (an example, not required).
 - The background banner now resizes to fit the text: wider for long names, taller when the "Cleared" line is showing.

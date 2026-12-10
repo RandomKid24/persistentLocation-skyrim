@@ -24,7 +24,7 @@ This is the layout real mod SWFs use (checked against Modern Wait Menu 2.2.0's `
 |---|---|
 | Shapes / EditText | Visuals live in the tags, not in code: background gradient shape, text fields with font, size, colour, alignment set in the tag |
 | Exported sprite `X_id` (ExportAssets) | The visual "symbol" holding the shapes/fields as **named instances** (`bg`, `tf`, ...) |
-| Sprite frame-1 `DoAction` | Optional. Used here only as a small example (`stop();`, the usual one-liner so the timeline doesn't loop). Put any small frame setup here if you want; the main logic lives in the class |
+| Sprite frame `DoAction` | None here. Our sprite has a single frame, so there is nothing to stop or loop. Add `stop();` only if your sprite has several frames (button states, animations), as Modern Wait Menu's button/slider sprites do. Main logic lives in the class |
 | Empty sprite + ExportAssets `__Packages.X` + `DoInitAction` | The AS2 **class** `X extends MovieClip` (all logic) |
 | `DoInitAction` on the exported sprite | `Object.registerClass("X_id", X);` binds the class to the symbol |
 | Root frame | Places one instance of the sprite (named, e.g. `label`) and `ShowFrame` |
@@ -98,7 +98,7 @@ movie->SetVariable("_root.MYMOD_name", "Riften", RE::GFxMovie::SetVarType::kNorm
 
 1. Blank / nothing shows: is `Interface/<Name>.swf` really in the install? Check the plugin log for the "Loading Interface/..." line.
 2. SWF shows default placeholder text and ignores settings: the class isn't bound. Check the `DoInitAction` with `registerClass`, the linkage name matches the `ExportAssets` name exactly, and the class compiled (round-trip grep).
-3. Open the built SWF in FFDec: the tree should show `scripts/__Packages/<Class>` and the sprite with exp name `<X_id>`, whose frame 1 holds the small `DoAction` (here `stop()`, optional).
+3. Open the built SWF in FFDec: the tree should show `scripts/__Packages/<Class>` and the sprite with exp name `<X_id>`, with no frame script (single frame).
 4. Compare against a known good mod SWF (Modern Wait Menu, SkyUI): same shape of tags, same init-action order.
 5. If binding still fails in game, fall back to a frame-1 `DoAction` script in the sprite (what v0.6.3 did).
 
@@ -122,7 +122,7 @@ Findings, in file order:
    Classes included: `Shared.GlobalFunc`, `gfx.core.UIComponent`, `gfx.controls.Button`, `gfx.controls.Slider`, `SleepWaitMenu`, `mx.utils.Delegate`, `gfx.io.GameDelegate`, etc. Dependencies come first, the mod's own class after them.
 4. **Binding comes last**: one small `DoInitAction` per linked symbol, placed at the end just before the final `ShowFrame`. Sizes are 73-79 bytes, all the same shape:
    `Object.registerClass("<linkage id>", <class>)` for `Slider`, `slider_track`, `slider_thumb` (class `gfx.controls.Button`/`Slider`) and `SleepWaitMenuObj` (class `SleepWaitMenu`).
-5. Sprite timelines carry only tiny `DoAction`s, e.g. 2 bytes = `stop()` (typical, not required).
+5. Its multi-frame sprites (button/slider states) carry tiny `DoAction`s, e.g. 2 bytes = `stop()`, so they don't loop. Our single-frame label needs none.
 6. The root places the main clip as an instance named `SleepWaitMenu_mc` and ends.
 
 Decoded `registerClass` init action (what `register_class()` in `make_base_swf.py` emits, byte for byte):
@@ -143,7 +143,7 @@ DoInitAction(spriteId):
 Stack logic: class and linkage id are pushed first, then the arg count `2` and `Object`; `CallMethod` pops method name, object, count, then the two args, so it runs `Object.registerClass(linkageId, class)`.
 
 What we reused vs skipped:
-- Reused: the 3-tag class pattern, the `registerClass` init action at the end, small frame scripts like `stop()` (just an example, optional), named instances inside the exported sprite.
+- Reused: the 3-tag class pattern, the `registerClass` init action at the end, (not the `stop()` frame scripts: those only matter for multi-frame sprites), named instances inside the exported sprite.
 - Skipped (not needed for a HUD label): the root engine-setup `DoAction`, the Scaleform `gfx.*` component classes (`UIComponent`, `Button`, `Slider`, `FocusHandler`, `InputDelegate`), and `Shared.GlobalFunc`. Add them only if your mod needs buttons, sliders, focus or input handling.
 - Only one class here (`LocationHUD extends MovieClip`), so no dependency classes need compiling.
 
@@ -165,7 +165,7 @@ All numbers little-endian. Positions/sizes inside tags are **twips** (1 px = 20 
 | 37 | DefineEditText | the 4 text fields |
 | 39 | DefineSprite | symbols (body = u16 id, u16 frame count, child tags, End) |
 | 26 | PlaceObject2 | put a character at a depth with a name |
-| 12 | DoAction | frame script (example: `07 00` = `stop()` + end) |
+| 12 | DoAction | frame script (not used here; `07 00` would be `stop()` + end, for multi-frame sprites) |
 | 56 | ExportAssets | u16 count, then (u16 id, string name) pairs |
 | 59 | DoInitAction | u16 sprite id, then bytecode, `00` end |
 | 1 | ShowFrame | end of a frame |
@@ -289,7 +289,7 @@ Copied from the repo; if they differ, the repo wins.
 ```python
 """Writes the LocationHUD base SWF (AS2, v8, 1280x720) laid out like a Flash-authored mod SWF:
   1 DefineShape banner (sprite "bg", toggled from the INI) + 4 DefineEditText fields (name + "Cleared", each with a shadow)
-  sprite LocationHUD_id (exported) holds them as named instances; its frame-1 DoAction is a small stop() (optional example)
+  sprite LocationHUD_id (exported) holds them as named instances; it has no frame script (one frame, nothing to stop)
   logic lives in class LocationHUD (swf/LocationHUD.as) -> empty sprite 8 + ExportAssets "__Packages.LocationHUD" + DoInitAction(8),
   bound by DoInitAction(7) = Object.registerClass("LocationHUD_id", LocationHUD), the same layout as Modern Wait Menu / SkyUI
 Usage: make_base_swf.py out.swf
@@ -415,7 +415,6 @@ label = sprite(7, [
     place(0, 10, "bg", BG_X * 20, BG_Y * 20),
     place(1, 3, "tfShadow", 1 * 20, 1 * 20), place(2, 4, "tf", 0, 0),
     place(3, 5, "tfSubShadow", 1 * 20, 32 * 20), place(4, 6, "tfSub", 0, 31 * 20),
-    tag(12, b"\x07\x00"),                  # frame-1 DoAction: stop()  (ActionStop, end)
     tag(1),
 ])
 
