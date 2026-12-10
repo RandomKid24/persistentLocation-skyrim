@@ -1,4 +1,6 @@
-# LocationHUD (persistentLocation-skyrim)
+# Where Tf Am I? (WTAI)
+
+*Internal name: LocationHUD (`LocationHUD.dll`, `LocationHUD.swf`, `LocationHUD.ini`). Repo: persistentLocation-skyrim.*
 
 SKSE plugin: shows a HUD message when you enter a location — **"Discovered: X"** the first time, just **"X"** on revisits. Visited locations are stored in your save. Wilderness shows the worldspace name.
 
@@ -21,22 +23,22 @@ xmake
 ```
 
 ## In-game settings
-If [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, open its menu and pick **LocationHUD** to change position, size, fading and popups live. Saved to `LocationHUD_User.ini`, which overrides `LocationHUD.ini`. Not required.
+If [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, open its menu and pick **Where Tf Am I?** to change position, size, fading and popups live. Saved to `LocationHUD_User.ini`, which overrides `LocationHUD.ini`. Not required.
 
 ## Persistent label
 A top-right label (`Interface/LocationHUD.swf`) shows your current location and stays until you leave it. The plugin loads it into the HUD Menu. Position and size: see the INI or the in-game menu.
-Dims after a few seconds, can hide in combat/while sneaking, and shows "Cleared" under cleared dungeons (untested keyword list).
+Dims after a few seconds if you set `iDimAfterSeconds` (default 0 = stays at full brightness), can hide in combat/while sneaking, and shows "Cleared" under cleared dungeons (untested keyword list).
 If **Dynamic Location Popups** is installed, LocationHUD turns off its own popups and only keeps the label (see `docs/COMPATIBILITY.md`).
 
-The SWF is untested in-game; if the label doesn't show, send `Documents/My Games/.../SKSE/LocationHUD.log`.
+Fixed in 7.0.0: the label's name text never showed in 0.6.x because the SWF code looked up its text fields in the wrong scope (see `CHANGELOG.md`). Not yet confirmed in game; if the name is still blank, send the `SWF:` line from `Documents/My Games/.../SKSE/LocationHUD.log`.
 
 ## Skinning the label (UI modders)
-The SWF is laid out like a Flash-authored mod: four text fields (name, "Cleared", and a shadow for each) inside the exported sprite `LocationHUD_id`, driven by that sprite's frame-1 script. Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
+The SWF is laid out like a Flash-authored mod: four text fields (name, "Cleared", and a shadow for each) inside the exported sprite `LocationHUD_id`, driven by the AS2 class `LocationHUD` (bound to the sprite with `registerClass`). Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
 - Change the look: text colour, size, alignment and placement in the tags.
-- Keep these instance names: `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep the sprite's frame-1 script: it fills in the text, fades the label and positions it from the INI.
+- Keep these instance names: `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep the class (it is in `__Packages`): it fills in the text, fades the label and positions it from the INI.
 - Adding your own art: put shapes, bitmaps or sprites inside the `LocationHUD_id` sprite. They fade, dim, hide and scale with the label, no plugin rebuild. They have no INI toggle.
 - The script only sets the font name. `fTextSize` in the INI/menu scales the whole label on top of the size authored in the SWF.
-- Source: `swf/LocationHUD.as` (sprite frame script), `tools/make_base_swf.py` (builds the tags).
+- Source: `swf/LocationHUD.as` (the class), `tools/make_base_swf.py` (builds the tags).
 
 ## Changelog
 See [CHANGELOG.md](CHANGELOG.md).

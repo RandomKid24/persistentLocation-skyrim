@@ -419,7 +419,7 @@ namespace
         }
         if (a_message->type == SKSE::MessagingInterface::kPostLoad) {
             if (SKSEMenuFramework::IsInstalled()) {
-                SKSEMenuFramework::SetSection("LocationHUD");
+                SKSEMenuFramework::SetSection("Where Tf Am I?");
                 SKSEMenuFramework::AddSectionItem("Settings", RenderMenu);
                 SKSE::log::info("SKSE Menu Framework page registered.");
             }
