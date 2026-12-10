@@ -7,7 +7,7 @@ SKSE plugin: shows a HUD message when you enter a location — **"Discovered: X"
 One DLL for **Skyrim SE, AE (every 1.6.x) and VR** (Address Library, version-independent).
 
 ## Install
-1. Download `LocationHUD-<version>.zip` from [Releases](../../releases).
+1. Download `WhereTfAmI-<version>.zip` from [Releases](../../releases).
 2. Install the zip with your mod manager (or extract into the game folder so you get `Data/SKSE/Plugins/LocationHUD.dll`).
 3. Requirements: [SKSE64](https://skse.silverlock.org/) for your runtime and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) (VR: the VR version).
 
