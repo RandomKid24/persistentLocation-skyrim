@@ -13,6 +13,77 @@ var hasSub = false;
 var lastDbg = "";
 var FACE = "$EverywhereFont";
 
+// Map-marker icons: SkyUI's Interface/skyui/mapmarkerart.swf is loaded into iconHolder; each marker is an exported one-frame sprite.
+// ICONS[type - 1] = linkage name for RE::MARKER_TYPE `type` (1..59, order of the enum; the names keep SkyUI's odd trailing spaces).
+var ICONS = [
+"City00",
+"Town",
+"Settlement",
+"Cave",
+"Camp",
+"Fort",
+"Nordic Ruin",
+"Dwemer",
+"Shipwreck",
+"Grove_Clearing",
+"Landmark",
+"Dragon Lairs",
+"Farm",
+"Wood Mill ",
+"Mine",
+"Imperial Camp",
+"Stormcloak Camp",
+"Doomstone",
+"Wheat Mill ",
+"Smelter",
+"Stable",
+"Imperial Tower",
+"Clearing  ",
+"Pass ",
+"Altar",
+"Rock",
+"Lighthouse ",
+"Orc Stonghold",
+"Giant Camp",
+"Shack_House",
+"Nordic Tower",
+"Nordic Dwelling",
+"Docks",
+"Shrine",
+"RiftenCastle",
+"RiftenCapital",
+"WindhelmCastle",
+"WindhelmCapital",
+"WhiterunCastle",
+"WhiterunCapital",
+"SolitudeCastle",
+"SolitudeCapital",
+"MarkathCastle",
+"MarkathCapital",
+"WinterholdCastle",
+"WinterholdCapital",
+"MorthalCastle",
+"MorthalCapital",
+"FalkreathCastle",
+"FalkreathCapital",
+"DawnstarCastle",
+"DawnstarCapital",
+"DLC02MiraakTempleMarker",
+"DLC02RavenRockMarker",
+"DLC02StandingStonesMarker",
+"DLC02TelvanniTowerMarker",
+"DLC02ToSkyrimMarker",
+"DLC02ToSolstheimMarker",
+"DLC02_CastleKarstaag"
+];
+var iconType = 0;
+var iconReady = false;
+var iconW = 0;
+var iconOffX = 0;
+var iconOffY = 0;
+var ICON_SIZE = 22;
+var ICON_GAP = 6;
+
 function LocationHUD()
 {
 super();
@@ -68,8 +139,49 @@ target = r.LHUD_dimAlpha == undefined ? 35 : r.LHUD_dimAlpha;
 }
 }
 
+// Icon: load the art once, attach the sprite for the current marker type, scale it to ICON_SIZE and park it left of the name.
+var want = (r.LHUD_show == 1 && r.LHUD_icon > 0) ? Math.floor(r.LHUD_icon) : 0;
+if (want > 0 && this.iconHolder == undefined) {
+this.createEmptyMovieClip("iconHolder", 20);
+this.iconHolder.loadMovie("skyui/mapmarkerart.swf");
+}
+if (this.iconHolder != undefined && !this.iconReady) {
+var total = this.iconHolder.getBytesTotal();
+this.iconReady = total > 0 && this.iconHolder.getBytesLoaded() >= total;
+this.iconType = -1; // force an attach once loaded
+}
+if (this.iconReady && want != this.iconType) {
+this.iconType = want;
+this.iconHolder.ic.removeMovieClip();
+this.iconW = 0;
+if (want > 0 && this.ICONS[want - 1] != undefined) {
+var ic = this.iconHolder.attachMovie(this.ICONS[want - 1], "ic", 1);
+if (ic != undefined) {
+var m = Math.max(ic._width, ic._height);
+if (m > 0) {
+ic._xscale = 100 * this.ICON_SIZE / m;
+ic._yscale = ic._xscale;
+}
+this.iconHolder._x = 0;
+this.iconHolder._y = 0;
+var b = this.iconHolder.getBounds(this);
+this.iconOffX = -b.xMin;
+this.iconOffY = -b.yMin;
+this.iconW = b.xMax - b.xMin;
+}
+}
+}
+var hasIcon = this.iconReady && this.iconW > 0 && want > 0;
+if (this.iconHolder != undefined) {
+this.iconHolder._visible = hasIcon;
+}
+
 // Fit the banner to the text: right edge fixed at x=650 (text is right-aligned to 640), grows left with the widest line; taller when the sub line is shown.
-var tw = Math.max(this.tf.textWidth, this.tfSub.textWidth);
+var tw = Math.max(this.tf.textWidth + (hasIcon ? this.iconW + this.ICON_GAP : 0), this.tfSub.textWidth);
+if (hasIcon) {
+this.iconHolder._x = 640 - 4 - this.tf.textWidth - this.ICON_GAP - this.iconW + this.iconOffX;
+this.iconHolder._y = 15 - this.iconW / 2 + this.iconOffY;
+}
 this.bg._width = Math.max(tw + 120, 160);
 this.bg._height = !this.hasSub ? 42 : 58;
 this.bg._x = 650 - this.bg._width;
@@ -81,7 +193,7 @@ this._alpha += (target - this._alpha) * 0.15;
 // Read back by LocationHUD.dll (Tick) into LocationHUD.log.
 var kids = "";
 for (var n in this) { if (typeof this[n] == "object" || typeof this[n] == "movieclip") { kids += n + ","; } }
-var dbg = "kids=" + kids + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this._alpha) + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
+var dbg = "kids=" + kids + " icon=" + this.iconType + "/" + this.iconReady + "/" + this.iconW + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this._alpha) + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
 if (dbg != this.lastDbg) { this.lastDbg = dbg; r.LHUD_dbg = dbg; }
 }
 }

@@ -25,6 +25,13 @@ xmake
 ## In-game settings
 If [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, open its menu and pick **Where Tf Am I?** to change position, size, fading and popups live. Saved to `LocationHUD_User.ini`, which overrides `LocationHUD.ini`. Not required.
 
+## Icon, hold and building name
+Each can be switched off in the INI or the SKSE Menu Framework page:
+- **Icon** (`bShowIcon`): the place's map marker (city, cave, fort, ruin...), beside the name. It is read from SkyUI's `Interface/skyui/mapmarkerart.swf` at runtime, so you need SkyUI or a UI mod that ships that file. Without it there is simply no icon.
+- **Hold** (`bShowHold`): "The Rift" under "Riften", also in dungeons and the wilderness.
+- **Building name** (`bShowInteriorName`): inside a building its name shows under the place ("Bee and Barb").
+- **Style presets** (`iStylePreset`): 1 minimal, 2 banner, 3 vanilla-like. A preset only sets the other options, you can change any of them after.
+
 ## Persistent label
 A top-right label (`Interface/LocationHUD.swf`) shows your current location and stays until you leave it. The plugin loads it into the HUD Menu. Position and size: see the INI or the in-game menu.
 Dims after a few seconds if you set `iDimAfterSeconds` (default 0 = stays at full brightness), can hide in combat/while sneaking, and shows "Cleared" under cleared dungeons (untested keyword list).

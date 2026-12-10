@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.1.0
+- **Map-marker icon** beside the name (city, town, cave, fort, ruins, shack, the nine hold capitals and castles, Solstheim markers...). Uses SkyUI's own `Interface/skyui/mapmarkerart.swf`, loaded at runtime, so no art is bundled and nothing is redistributed. The marker type comes from the location's map marker (or its nearest parent that has one). No SkyUI, no icon, nothing breaks. `bShowIcon`.
+- **Hold / region line** under the name: "Riften" / "The Rift". `bShowHold`.
+- **Building name line**: inside a building the cell name shows under the place, e.g. "Riften" / "Bee and Barb · The Rift". Updates when you walk into a building that shares the location. `bShowInteriorName`.
+- The line under the name is now `building · hold · Cleared`, each part skipped when empty or equal to the name.
+- **Style presets** `iStylePreset`: 1 minimal, 2 banner, 3 vanilla-like. A preset only sets the other options and keys after it override it, so everything stays editable. Buttons on the SKSE Menu Framework page; changing any option by hand switches to "Custom".
+- All new options are in `LocationHUD.ini`, `LocationHUD_User.ini` and the in-game menu.
+- Untested in game: icons and sub lines. The `SWF:` log line now includes `icon=<type>/<loaded>/<width>`.
+
 ## 7.0.0
 **Where Tf Am I? (WTAI)**
 - Renamed (display name only): **Where Tf Am I? (WTAI)**. Files stay `LocationHUD.*`, so INI, save data and the log keep working. The SKSE Menu Framework page is now called "Where Tf Am I?".

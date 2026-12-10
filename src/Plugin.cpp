@@ -38,13 +38,41 @@ namespace
         int   dimAfterSeconds = 8;        // 0 = never dim
         int   dimOpacity = 35;            // percent, used after dimming
         bool  showCleared = true;         // "Cleared" tag under dungeon names
+        bool  showIcon = true;            // map-marker icon beside the name (SkyUI's Interface/skyui/mapmarkerart.swf)
+        bool  showHold = true;            // hold / region under the name ("The Rift")
+        bool  showInterior = true;        // building name under the name when you are inside
+        int   stylePreset = 0;            // 0 custom, 1 minimal, 2 banner, 3 vanilla-like (see ApplyPreset)
     } g_settings;
+
+    // A preset just sets the individual settings; every one of them stays editable afterwards.
+    void ApplyPreset(int a_preset)
+    {
+        auto& s = g_settings;
+        s.stylePreset = a_preset;
+        switch (a_preset) {
+        case 1:  // minimal: the name and nothing else
+            s.background = false; s.showIcon = false; s.showHold = false; s.showInterior = false; s.showCleared = false;
+            s.textSize = 20.0f; s.dimAfterSeconds = 0; s.dimOpacity = 35;
+            break;
+        case 2:  // banner: everything, on a dark banner
+            s.background = true; s.bgOpacity = 70; s.showIcon = true; s.showHold = true; s.showInterior = true; s.showCleared = true;
+            s.textSize = 22.0f; s.dimAfterSeconds = 0; s.dimOpacity = 35;
+            break;
+        case 3:  // vanilla-like: no banner, fades away a few seconds after you arrive
+            s.background = false; s.showIcon = false; s.showHold = true; s.showInterior = true; s.showCleared = true;
+            s.textSize = 24.0f; s.dimAfterSeconds = 6; s.dimOpacity = 0;
+            break;
+        default:
+            break;
+        }
+    }
 
     std::unordered_set<RE::FormID> g_visited;
     std::string                    g_lastShown;     // last popup text, for repeat suppression
     std::string                    g_currentName;   // what the persistent label shows
     RE::FormID                     g_currentLocID = 0;
-    std::string                    g_sub;           // small tag under the name ("Cleared")
+    std::string                    g_sub;           // small line under the name ("Bee and Barb · The Rift · Cleared")
+    int                            g_icon = 0;      // RE::MARKER_TYPE of the current place, 0 = no icon
     bool                           g_hide = false;  // combat / sneak hiding
     double                         g_seq = 0;       // bumped on every label change, SWF polls it
     bool                           g_popupModPresent = false;
@@ -80,7 +108,16 @@ namespace
             const char* v = line.c_str() + eq + 1;
             const int   i = std::atoi(v);
             const float x = static_cast<float>(std::atof(v));
-            if (key == "bShowCurrentLocation") {
+            if (key == "iStylePreset") {
+                // Applied where it appears, so keys after it in the file override the preset (the menu writes it first).
+                ApplyPreset(std::clamp(i, 0, 3));
+            } else if (key == "bShowIcon") {
+                g_settings.showIcon = i != 0;
+            } else if (key == "bShowHold") {
+                g_settings.showHold = i != 0;
+            } else if (key == "bShowInteriorName") {
+                g_settings.showInterior = i != 0;
+            } else if (key == "bShowCurrentLocation") {
                 g_settings.showLabel = i != 0;
             } else if (key == "iDiscoveryNotifications") {
                 g_settings.discoveryNotifications = std::clamp(i, 0, 2);
@@ -123,6 +160,10 @@ namespace
     {
         std::ofstream f(kUserIni);
         f << "; Written by the in-game menu (SKSE Menu Framework). Overrides LocationHUD.ini. Delete this file to reset.\n"
+          << "iStylePreset=" << g_settings.stylePreset << "\n"
+          << "bShowIcon=" << g_settings.showIcon << "\n"
+          << "bShowHold=" << g_settings.showHold << "\n"
+          << "bShowInteriorName=" << g_settings.showInterior << "\n"
           << "bShowCurrentLocation=" << g_settings.showLabel << "\n"
           << "iDiscoveryNotifications=" << g_settings.discoveryNotifications << "\n"
           << "bSuppressRepeatedCellUpdates=" << g_settings.suppressRepeats << "\n"
@@ -175,6 +216,59 @@ namespace
         return a_loc->IsCleared() ? "Cleared" : std::string{};
     }
 
+    // Nearest ancestor (or the place itself) that is a hold, e.g. "The Rift".
+    std::string HoldName(const RE::BGSLocation* a_loc)
+    {
+        for (int depth = 0; a_loc && depth < 8; ++depth, a_loc = a_loc->parentLoc) {
+            if (a_loc->HasKeywordString("LocTypeHold") && a_loc->GetName() && *a_loc->GetName()) {
+                return a_loc->GetName();
+            }
+        }
+        return {};
+    }
+
+    // Map-marker type of the place, or of the nearest parent that has one (a building inside a city gets the city icon).
+    int IconType(const RE::BGSLocation* a_loc)
+    {
+        for (int depth = 0; a_loc && depth < 8; ++depth, a_loc = a_loc->parentLoc) {
+            const auto ref = a_loc->worldLocMarker.get();
+            if (!ref) {
+                continue;
+            }
+            if (const auto* extra = ref->extraList.GetByType<RE::ExtraMapMarker>(); extra && extra->mapData) {
+                const auto type = static_cast<int>(extra->mapData->type.get());
+                if (type > 0 && type < static_cast<int>(RE::MARKER_TYPE::kTotalLocationTypes)) {
+                    return type;
+                }
+            }
+        }
+        return 0;
+    }
+
+    // Line under the name: "<building> · <hold> · Cleared", each part has its own setting and is skipped when empty or the same as the name.
+    std::string BuildSub(const RE::BGSLocation* a_loc, const std::string& a_name)
+    {
+        std::string out;
+        const auto  add = [&](const std::string& part) {
+            if (part.empty() || part == a_name || out.find(part) != std::string::npos) {
+                return;
+            }
+            out += out.empty() ? part : " \xC2\xB7 " + part;  // " · " (UTF-8 middle dot)
+        };
+        if (g_settings.showInterior) {
+            if (const auto* player = RE::PlayerCharacter::GetSingleton()) {
+                if (const auto* cell = player->GetParentCell(); cell && cell->IsInteriorCell() && cell->GetName()) {
+                    add(cell->GetName());
+                }
+            }
+        }
+        if (g_settings.showHold) {
+            add(HoldName(a_loc));
+        }
+        add(ClearedTag(a_loc));
+        return out;
+    }
+
     // Main thread only. Makes sure our SWF is loaded into the HUD and pushes state to it.
     // The SWF polls _root.LHUD_* every frame, so load timing doesn't matter.
     void PushToHUD()
@@ -215,6 +309,7 @@ namespace
         movie->SetVariable("_root.LHUD_hide", RE::GFxValue(g_hide ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimDelay", RE::GFxValue(static_cast<double>(g_settings.dimAfterSeconds)), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimAlpha", RE::GFxValue(static_cast<double>(g_settings.dimOpacity)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_icon", RE::GFxValue(g_settings.showIcon ? static_cast<double>(g_icon) : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_sub", g_sub.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_name", g_currentName.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_seq", RE::GFxValue(g_seq), VT::kNormal);
@@ -223,7 +318,8 @@ namespace
     void SetCurrentName(std::string a_name, const RE::BGSLocation* a_loc)
     {
         g_currentLocID = a_loc ? a_loc->GetFormID() : 0;
-        g_sub = ClearedTag(a_loc);
+        g_sub = BuildSub(a_loc, a_name);
+        g_icon = IconType(a_loc);
         if (a_name == g_currentName) {
             SKSE::GetTaskInterface()->AddTask(PushToHUD);
             return;
@@ -318,7 +414,7 @@ namespace
         const bool hide = (g_settings.hideInCombat && player->IsInCombat()) ||
                           (g_settings.hideWhileSneaking && player->IsSneaking());
         const auto* loc = g_currentLocID ? RE::TESForm::LookupByID<RE::BGSLocation>(g_currentLocID) : nullptr;
-        auto        sub = ClearedTag(loc);
+        auto        sub = BuildSub(loc, g_currentName);  // also catches walking into a building that shares the location
         if (hide != g_hide || sub != g_sub) {
             g_hide = hide;
             g_sub = std::move(sub);
@@ -344,8 +440,27 @@ namespace
         auto& s = g_settings;
         bool  changed = false;
 
+        SeparatorText("Style preset");
+        bool presetClicked = false;
+        const char* presetNames[] = { "Custom", "Minimal", "Banner", "Vanilla-like" };
+        Text("Current: %s", presetNames[std::clamp(s.stylePreset, 0, 3)]);
+        for (int p = 1; p <= 3; ++p) {
+            if (Button(presetNames[p])) {
+                ApplyPreset(p);
+                presetClicked = true;
+                changed = true;
+            }
+            if (p < 3) {
+                SameLine();
+            }
+        }
+        TextDisabled("A preset only sets the options below. Change any of them afterwards.");
+
         SeparatorText("Label");
         changed |= Checkbox("Show location label", &s.showLabel);
+        changed |= Checkbox("Map-marker icon beside the name", &s.showIcon);
+        changed |= Checkbox("Hold / region under the name (The Rift)", &s.showHold);
+        changed |= Checkbox("Building name under the name when inside", &s.showInterior);
         changed |= SliderFloat("Distance from right edge", &s.marginX, -200.0f, 600.0f, "%.0f");
         changed |= SliderFloat("Distance from top edge", &s.marginY, -200.0f, 400.0f, "%.0f");
         changed |= SliderFloat("Text size", &s.textSize, 12.0f, 48.0f, "%.0f");
@@ -368,6 +483,9 @@ namespace
         changed |= Checkbox("Remember visited locations in saves", &s.rememberVisited);
 
         if (changed) {
+            if (!presetClicked) {
+                s.stylePreset = 0;  // any manual change = custom
+            }
             SaveUserSettings();
             SKSE::GetTaskInterface()->AddTask(PushToHUD);
         }
