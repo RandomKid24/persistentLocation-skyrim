@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.6
+- Fix: label text invisible (only the banner showed). `setText` now sets size, colour and alignment explicitly instead of only the font. Untested in-game.
+
 ## 0.6.5
 - Removed the pointless `stop()` frame script from the label sprite (it has one frame, so it did nothing). No change in behaviour.
 - Added `docs/SWF-GUIDE.md`: full guide to building a Skyrim SWF mod (layout, bytes, build, SKSE side) plus `tools/swf_dump.py`.

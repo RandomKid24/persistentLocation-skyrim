@@ -18,11 +18,16 @@ _alpha = 0;
 tf.text = ""; tfShadow.text = ""; tfSub.text = ""; tfSubShadow.text = "";
 }
 
-function setText(field, shadow, value)
+function setText(field, shadow, value, size, color)
 {
 field.text = value;
 shadow.text = value;
+// Set the full format, not just the font: assigning .text to an HTML field can drop the tag's size/colour.
+fmt.size = size;
+fmt.align = "right";
+fmt.color = color;
 field.setTextFormat(fmt);
+fmt.color = 0x000000;
 shadow.setTextFormat(fmt);
 }
 
@@ -42,7 +47,7 @@ _y = y0 + (r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY);
 
 if (r.LHUD_seq != undefined && r.LHUD_seq != lastSeq) {
 lastSeq = r.LHUD_seq;
-setText(tf, tfShadow, r.LHUD_name);
+setText(tf, tfShadow, r.LHUD_name, 22, 0xFFFFFF);
 changedAt = getTimer();
 _alpha = 0; // fade the new name in
 }
@@ -50,7 +55,7 @@ _alpha = 0; // fade the new name in
 var sub = r.LHUD_sub == undefined ? "" : r.LHUD_sub;
 if (sub != lastSub) {
 lastSub = sub;
-setText(tfSub, tfSubShadow, sub);
+setText(tfSub, tfSubShadow, sub, 13, 0xA8D5A2);
 }
 
 var target = 0;
