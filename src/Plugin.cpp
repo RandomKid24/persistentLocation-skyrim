@@ -99,9 +99,17 @@ namespace
 
     void HexToFloat3(const std::string& a_hex, float a_out[3])
     {
+        const auto hexNibble = [](char c) -> unsigned int {
+            if (c >= '0' && c <= '9') return static_cast<unsigned int>(c - '0');
+            if (c >= 'a' && c <= 'f') return static_cast<unsigned int>(c - 'a' + 10);
+            if (c >= 'A' && c <= 'F') return static_cast<unsigned int>(c - 'A' + 10);
+            return 0;
+        };
         unsigned int r = 255, g = 255, b = 255;
         if (a_hex.size() == 7 && a_hex.front() == '#') {
-            std::sscanf(a_hex.c_str() + 1, "%02x%02x%02x", &r, &g, &b);
+            r = (hexNibble(a_hex[1]) << 4) | hexNibble(a_hex[2]);
+            g = (hexNibble(a_hex[3]) << 4) | hexNibble(a_hex[4]);
+            b = (hexNibble(a_hex[5]) << 4) | hexNibble(a_hex[6]);
         }
         a_out[0] = static_cast<float>(r) / 255.0f;
         a_out[1] = static_cast<float>(g) / 255.0f;
@@ -444,11 +452,11 @@ namespace
         if (!g_settings.showTrespassing) {
             return {};
         }
-        const auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player || !player->IsTrespassing()) {
             return {};
         }
-        const auto* cell = player->GetParentCell();
+        auto*       cell = player->GetParentCell();
         std::string place;
         if (cell && cell->IsInteriorCell() && cell->GetName() && *cell->GetName()) {
             place = cell->GetName();
@@ -634,7 +642,7 @@ namespace
         if (!g_settings.showLabel) {
             return;
         }
-        if (const auto* ui = RE::UI::GetSingleton(); !ui || ui->GameIsPaused()) {
+        if (auto* ui = RE::UI::GetSingleton(); !ui || ui->GameIsPaused()) {
             return;
         }
         const auto* player = RE::PlayerCharacter::GetSingleton();
