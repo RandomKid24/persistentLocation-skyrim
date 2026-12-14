@@ -111,10 +111,12 @@ movie->SetVariable("_root.MYMOD_name", "Riften", RE::GFxMovie::SetVarType::kNorm
 ## 6. Reusable AS2 patterns (from `swf/LocationHUD.as`)
 
 - **Poll every frame** in `onEnterFrame`; `undefined` checks give safe defaults if the plugin hasn't written yet.
-- **Position from the visible screen** with `Stage["visibleRect"]` (x, y, width) so the label follows the real screen edges on any aspect ratio; margins come from the INI via the plugin.
+- **Position from the visible screen** with `Stage["visibleRect"]` (`x`, `y`, `width`, `height`) so the label follows real screen edges on any aspect ratio; `LHUD_anchor` (`0..5`: Top-Right, Top-Left, Bottom-Left, Bottom-Right, Top-Center, Bottom-Center) selects edge/alignment and `LHUD_marginX` / `LHUD_marginY` come from the INI via the plugin.
+- **Live hex colors** via `_root.LHUD_color`, `_root.LHUD_subColor`, `_root.LHUD_timeColor`, and `_root.LHUD_trespColor`: re-render `htmlText` whenever the sequence counter, color, or alignment changes (resetting fade-in only on sequence change).
+- **Independent text offsets** via `LHUD_subOffX/Y`, `LHUD_timeOffX/Y`, and `LHUD_trespOffX/Y` (when `0, 0`, active lines stack cleanly; non-zero offsets move each text independently).
 - **Scale everything** with `_xscale = _yscale = k * 100` where `k = fontSize / authoredSize`.
 - **Fade** with easing: `_alpha += (target - _alpha) * 0.15`.
-- **Fit a background to its text:** after setting text, use `tf.textWidth` (and the other lines' widths), set `bg._width`, `bg._height`, and anchor the fixed edge (`bg._x = rightEdge - bg._width`). Make the background a sprite with a gradient fill (fade at the ends) so scaling looks fine.
+- **Fit a background to its text:** after setting text, use `tf.textWidth` (and the other lines' widths), set `bg._width`, adjust `bg.panel._height` + `bg.ruleBottom._y` (so 1 px hairline borders stay crisp instead of scaling vertically), and anchor the box according to `left` / `center` / `right` alignment. Make the background a sprite with a gradient fill (fade at the ends) so scaling looks fine.
 - **Don't let stray placeholder text show:** author EditText placeholders as `" "` (a space), keep the `<font face>` markup in the tag, never clear them in the constructor; set text only through the `setText` helper (`htmlText`, see 4).
 
 ## 7. Release workflow
@@ -131,7 +133,7 @@ movie->SetVariable("_root.MYMOD_name", "Riften", RE::GFxMovie::SetVarType::kNorm
 2. SWF shows default placeholder text and ignores settings: the class isn't bound. Check the `DoInitAction` with `registerClass`, the linkage name matches the `ExportAssets` name exactly, and the class compiled (round-trip grep).
 3. Open the built SWF in FFDec: the tree should show `scripts/__Packages/<Class>` and the sprite with exp name `<X_id>`, with no frame script (single frame).
 4. Compare against a known good mod SWF (Modern Wait Menu, SkyUI): same shape of tags, same init-action order.
-5. Text blank but banner shows: the class runs, the font doesn't. Read `LocationHUD.log` for the `SWF: w=.. h=.. a=.. font=.. text=..` line (the SWF writes `_root.LHUD_dbg`, the DLL's `Tick` logs it). `text=undefined`/`w=undefined` means the field itself was not found (bare-name bug above, or wrong instance name; `kids=` and `tfType=` in the same line list what the clip really holds); `w=0` with a real `text=` means no glyphs; `a=0` means it never faded in. Then try `FACE = "Futura CondensedLight"`.
+5. Text blank but banner shows: the class runs, the font doesn't. Set `bDebugLog=1` in `LocationHUD.ini` (which sets `_root.LHUD_dbgEnabled = 1`) and read `LocationHUD.log` for the `SWF: w=.. h=.. a=.. font=.. text=..` line (the SWF writes `_root.LHUD_dbg`, the DLL's `Tick` logs it). `text=undefined`/`w=undefined` means the field itself was not found (bare-name bug above, or wrong instance name; `kids=` and `tfType=` in the same line list what the clip really holds); `w=0` with a real `text=` means no glyphs; `a=0` means it never faded in. Then try `FACE = "Futura CondensedLight"`.
 6. If binding still fails in game, fall back to a frame-1 `DoAction` script in the sprite (what v0.6.3 did).
 
 Text path: `DLL -> HUDMenu -> LocationHUDClip (LocationHUD.swf) -> _root.LHUD_* -> onEnterFrame -> setText -> htmlText -> Scaleform font lookup -> glyphs`. The readback reports the end of that chain.
@@ -246,7 +248,7 @@ Do not bundle other authors' art. Load the library SWF the player already has an
 
 ## Appendix A. Full class source (`swf/LocationHUD.as`)
 
-Generated snapshot of `swf/LocationHUD.as` at v7.1.0; if they differ, the repo wins.
+Generated snapshot of `swf/LocationHUD.as`; if they differ, the repo wins.
 
 ```actionscript
 // Class bound to the LocationHUD_id sprite via Object.registerClass (DoInitAction), like SkyUI / Modern Wait Menu.
@@ -258,9 +260,22 @@ class LocationHUD extends MovieClip
 {
 var lastSeq = -1;
 var lastSub = "";
+var lastTime = "";
+var lastTresp = "";
+var lastColor = "";
+var lastSubColor = "";
+var lastTimeColor = "";
+var lastTimeSize = 0;
+var lastTrespColor = "";
+var lastAlign = "";
+var lastSubAlign = "";
+var lastTimeAlign = "";
+var lastTrespAlign = "";
 var changedAt = 0;
 var hasName = false;
 var hasSub = false;
+var hasTime = false;
+var hasTresp = false;
 var lastDbg = "";
 var FACE = "$EverywhereFont";
 
@@ -330,6 +345,7 @@ var ICONS = [
 var iconType = 0;
 var iconReady = false;
 var iconW = 0;
+var iconH = 0;
 var iconOffX = 0;
 var iconOffY = 0;
 var ICON_SIZE = 22;
@@ -343,11 +359,12 @@ this._alpha = 0;
 }
 
 // htmlText with the font face inline (Scaleform only binds $EverywhereFont through the markup). " " for empty.
-function setText(field, value, size, color)
+function setText(field, value, size, color, align)
 {
 var v = (value == undefined || value == "") ? " " : String(value);
 v = v.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;");
-field.htmlText = '<p align="right"><font face="' + this.FACE + '" size="' + size + '" color="' + color + '">' + v + '</font></p>';
+var a = (align == "left" || align == "center" || align == "right") ? align : "right";
+field.htmlText = '<p align="' + a + '"><font face="' + this.FACE + '" size="' + size + '" color="' + color + '">' + v + '</font></p>';
 }
 
 function onEnterFrame()
@@ -357,30 +374,111 @@ var vr = Stage["visibleRect"];
 var x0 = vr != undefined ? vr.x : 0;
 var y0 = vr != undefined ? vr.y : 0;
 var w = vr != undefined ? vr.width : 1280;
+var h = vr != undefined ? vr.height : 720;
 
+var anchor = r.LHUD_anchor == undefined ? 0 : Math.floor(r.LHUD_anchor);
+var align = (anchor == 1 || anchor == 2) ? "left" : ((anchor == 4 || anchor == 5) ? "center" : "right");
+var mx = r.LHUD_marginX == undefined ? 48 : r.LHUD_marginX;
+var my = r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY;
 var size = r.LHUD_size;
 var k = (size == undefined || size < 6 ? 22 : size) / 22;
 this._xscale = k * 100;
 this._yscale = k * 100;
-this._x = x0 + w - (r.LHUD_marginX == undefined ? 48 : r.LHUD_marginX) - 640 * k;
-this._y = y0 + (r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY);
 
-if (r.LHUD_seq != undefined && r.LHUD_seq != this.lastSeq) {
+var timeSize = (r.LHUD_timeSize == undefined || r.LHUD_timeSize < 8) ? 15 : r.LHUD_timeSize;
+var timeLineH = Math.max(18, Math.round(timeSize * 1.35));
+var boxH = 40 + (this.hasSub ? 18 : 0) + (this.hasTime ? timeLineH : 0) + (this.hasTresp ? 18 : 0);
+if (boxH < 42) { boxH = 42; }
+if (align == "left") {
+this._x = x0 + mx;
+} else if (align == "center") {
+this._x = x0 + w / 2 + mx - 320 * k;
+} else {
+this._x = x0 + w - mx - 640 * k;
+}
+if (anchor == 2 || anchor == 3 || anchor == 5) {
+this._y = y0 + h - my - boxH * k;
+} else {
+this._y = y0 + my;
+}
+
+var col = (r.LHUD_color == undefined || r.LHUD_color == "") ? "#FFFFFF" : r.LHUD_color;
+var subCol = (r.LHUD_subColor == undefined || r.LHUD_subColor == "") ? "#A8D5A2" : r.LHUD_subColor;
+var timeCol = (r.LHUD_timeColor == undefined || r.LHUD_timeColor == "") ? "#E6D8A8" : r.LHUD_timeColor;
+var trespCol = (r.LHUD_trespColor == undefined || r.LHUD_trespColor == "") ? "#FF4D4D" : r.LHUD_trespColor;
+
+if (r.LHUD_seq != undefined) {
+var seqChanged = r.LHUD_seq != this.lastSeq;
+if (seqChanged || col != this.lastColor || align != this.lastAlign) {
 this.lastSeq = r.LHUD_seq;
-this.setText(this.tf, r.LHUD_name, 22, "#FFFFFF");
-this.setText(this.tfShadow, r.LHUD_name, 22, "#000000");
+this.lastColor = col;
+this.lastAlign = align;
+this.setText(this.tf, r.LHUD_name, 22, col, align);
+this.setText(this.tfShadow, r.LHUD_name, 22, "#000000", align);
 this.hasName = r.LHUD_name != undefined && r.LHUD_name != "";
+if (seqChanged) {
 this.changedAt = getTimer();
 this._alpha = 0; // fade the new name in
 }
+}
+}
 
 var sub = r.LHUD_sub == undefined ? "" : r.LHUD_sub;
-if (sub != this.lastSub) {
+if (sub != this.lastSub || subCol != this.lastSubColor || align != this.lastSubAlign) {
 this.lastSub = sub;
-this.setText(this.tfSub, sub, 13, "#A8D5A2");
-this.setText(this.tfSubShadow, sub, 13, "#000000");
+this.lastSubColor = subCol;
+this.lastSubAlign = align;
+this.setText(this.tfSub, sub, 13, subCol, align);
+this.setText(this.tfSubShadow, sub, 13, "#000000", align);
 this.hasSub = sub != "";
 }
+
+var tm = r.LHUD_time == undefined ? "" : r.LHUD_time;
+if (tm != this.lastTime || timeCol != this.lastTimeColor || timeSize != this.lastTimeSize || align != this.lastTimeAlign) {
+this.lastTime = tm;
+this.lastTimeColor = timeCol;
+this.lastTimeSize = timeSize;
+this.lastTimeAlign = align;
+this.setText(this.tfTime, tm, timeSize, timeCol, align);
+this.setText(this.tfTimeShadow, tm, timeSize, "#000000", align);
+this.hasTime = tm != "";
+}
+
+var tr = r.LHUD_tresp == undefined ? "" : r.LHUD_tresp;
+if (tr != this.lastTresp || trespCol != this.lastTrespColor || align != this.lastTrespAlign) {
+this.lastTresp = tr;
+this.lastTrespColor = trespCol;
+this.lastTrespAlign = align;
+this.setText(this.tfTrespass, tr, 13, trespCol, align);
+this.setText(this.tfTrespassShadow, tr, 13, "#000000", align);
+this.hasTresp = tr != "";
+}
+
+// Position each secondary text field independently (0,0 = neatly stacked below the previous active line).
+var sx = r.LHUD_subOffX == undefined ? 0 : r.LHUD_subOffX;
+var sy = r.LHUD_subOffY == undefined ? 0 : r.LHUD_subOffY;
+var tx = r.LHUD_timeOffX == undefined ? 0 : r.LHUD_timeOffX;
+var ty = r.LHUD_timeOffY == undefined ? 0 : r.LHUD_timeOffY;
+var rx = r.LHUD_trespOffX == undefined ? 0 : r.LHUD_trespOffX;
+var ry = r.LHUD_trespOffY == undefined ? 0 : r.LHUD_trespOffY;
+
+var nextY = 31;
+this.tfSub._x = sx;
+this.tfSub._y = nextY + sy;
+this.tfSubShadow._x = sx + 1;
+this.tfSubShadow._y = nextY + sy + 1;
+if (this.hasSub) { nextY += 18; }
+
+this.tfTime._x = tx;
+this.tfTime._y = nextY + ty;
+this.tfTimeShadow._x = tx + 1;
+this.tfTimeShadow._y = nextY + ty + 1;
+if (this.hasTime) { nextY += timeLineH; }
+
+this.tfTrespass._x = rx;
+this.tfTrespass._y = nextY + ry;
+this.tfTrespassShadow._x = rx + 1;
+this.tfTrespassShadow._y = nextY + ry + 1;
 
 var target = 0;
 if (r.LHUD_show == 1 && this.hasName && r.LHUD_hide != 1) {
@@ -405,6 +503,7 @@ if (this.iconReady && want != this.iconType) {
 this.iconType = want;
 this.iconHolder.ic.removeMovieClip();
 this.iconW = 0;
+this.iconH = 0;
 if (want > 0 && this.ICONS[want - 1] != undefined) {
 var ic = this.iconHolder.attachMovie(this.ICONS[want - 1], "ic", 1);
 if (ic != undefined) {
@@ -419,6 +518,7 @@ var b = this.iconHolder.getBounds(this);
 this.iconOffX = -b.xMin;
 this.iconOffY = -b.yMin;
 this.iconW = b.xMax - b.xMin;
+this.iconH = b.yMax - b.yMin;
 }
 }
 }
@@ -427,25 +527,42 @@ if (this.iconHolder != undefined) {
 this.iconHolder._visible = hasIcon;
 }
 
-// Fit the banner to the text: right edge fixed at x=650 (text is right-aligned to 640), grows left with the widest line; taller when the sub line is shown.
+// Fit the banner to the text and anchor edge according to alignment.
 var tw = Math.max(this.tf.textWidth + (hasIcon ? this.iconW + this.ICON_GAP : 0), this.tfSub.textWidth);
+if (this.hasTime) { tw = Math.max(tw, this.tfTime.textWidth); }
+if (this.hasTresp) { tw = Math.max(tw, this.tfTrespass.textWidth); }
 if (hasIcon) {
+if (align == "left") {
+this.iconHolder._x = 4 + this.tf.textWidth + this.ICON_GAP + this.iconOffX;
+} else if (align == "center") {
+this.iconHolder._x = 320 - this.tf.textWidth / 2 - this.ICON_GAP - this.iconW + this.iconOffX;
+} else {
 this.iconHolder._x = 640 - 4 - this.tf.textWidth - this.ICON_GAP - this.iconW + this.iconOffX;
-this.iconHolder._y = 15 - this.iconW / 2 + this.iconOffY;
+}
+this.iconHolder._y = 15 - this.iconH / 2 + this.iconOffY;
 }
 this.bg._width = Math.max(tw + 120, 160);
-this.bg._height = !this.hasSub ? 42 : 58;
+this.bg.panel._height = boxH;
+this.bg.ruleBottom._y = boxH - 1;
+if (align == "left") {
+this.bg._x = -10;
+} else if (align == "center") {
+this.bg._x = 320 - this.bg._width / 2;
+} else {
 this.bg._x = 650 - this.bg._width;
+}
 this.bg._y = -6;
 this.bg._visible = r.LHUD_bg == 1;
 this.bg._alpha = r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha;
 this._alpha += (target - this._alpha) * 0.15;
 
-// Read back by LocationHUD.dll (Tick) into LocationHUD.log.
+// Read back by LocationHUD.dll (Tick) into LocationHUD.log only when bDebugLog=1.
+if (r.LHUD_dbgEnabled == 1) {
 var kids = "";
 for (var n in this) { if (typeof this[n] == "object" || typeof this[n] == "movieclip") { kids += n + ","; } }
 var dbg = "kids=" + kids + " icon=" + this.iconType + "/" + this.iconReady + "/" + this.iconW + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this._alpha) + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
 if (dbg != this.lastDbg) { this.lastDbg = dbg; r.LHUD_dbg = dbg; }
+}
 }
 }
 ```
@@ -583,6 +700,8 @@ label = sprite(7, [
     place(0, 10, "bg", BG_X * 20, BG_Y * 20),
     place(1, 3, "tfShadow", 1 * 20, 1 * 20), place(2, 4, "tf", 0, 0),
     place(3, 5, "tfSubShadow", 1 * 20, 32 * 20), place(4, 6, "tfSub", 0, 31 * 20),
+    place(5, 12, "tfTimeShadow", 1 * 20, 50 * 20), place(6, 13, "tfTime", 0, 49 * 20),
+    place(7, 14, "tfTrespassShadow", 1 * 20, 68 * 20), place(8, 15, "tfTrespass", 0, 67 * 20),
     tag(1),
 ])
 
@@ -592,7 +711,9 @@ body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
 # ImportAssets2: pull the game font into id 421 (same as Edge UI); without it the text fields have no glyphs and draw nothing.
 body += tag(71, b"gfxfontlib.swf\x00" + bytes([1, 0]) + struct.pack("<HH", 1, 421) + b"$EverywhereFont\x00")
 body += edit_text(3, 640, 40, (0, 0, 0), 22, " ") + edit_text(4, 640, 40, (255, 255, 255), 22, " ")
-body += edit_text(5, 640, 24, (0, 0, 0), 13, " ") + edit_text(6, 640, 24, (0xA8, 0xD5, 0xA2), 13, " ")
+body += edit_text(5, 640, 32, (0, 0, 0), 13, " ") + edit_text(6, 640, 32, (0xA8, 0xD5, 0xA2), 13, " ")
+body += edit_text(12, 640, 44, (0, 0, 0), 15, " ") + edit_text(13, 640, 44, (0xE6, 0xD8, 0xA8), 15, " ")
+body += edit_text(14, 640, 32, (0, 0, 0), 13, " ") + edit_text(15, 640, 32, (0xFF, 0x4D, 0x4D), 13, " ")
 body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235, (0, 0, 0, 230)), (255, (0, 0, 0, 0))])
 body += grad_rect(11, BG_W, 1, [(0, (169, 169, 169, 0)), (128, (169, 169, 169, 160)), (255, (169, 169, 169, 0))])
 body += sprite(10, [place(1, 9, "panel"), place(2, 11, "ruleTop", 0, 0), place(3, 11, "ruleBottom", 0, (BG_H - 1) * 20), tag(1)])

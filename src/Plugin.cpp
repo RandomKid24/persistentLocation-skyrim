@@ -5,13 +5,16 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
-#include <filesystem>
-#include <thread>
+#include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <unordered_set>
 
 #include "SKSEMenuFramework.h"  // optional in-game menu (SKSE Menu Framework), used only if installed
@@ -24,25 +27,96 @@ namespace
 
     struct Settings
     {
-        bool  showLabel = true;           // persistent top-right label (needs Interface/LocationHUD.swf)
-        int   discoveryNotifications = 2; // 0 off, 1 new only, 2 new + revisits
-        bool  suppressRepeats = true;
-        bool  rememberVisited = true;
-        float marginX = 48.0f;
-        float marginY = 42.0f;
-        float textSize = 22.0f;
-        bool  background = false;
-        int   bgOpacity = 50;             // percent
-        bool  hideInCombat = false;
-        bool  hideWhileSneaking = false;
-        int   dimAfterSeconds = 8;        // 0 = never dim
-        int   dimOpacity = 35;            // percent, used after dimming
-        bool  showCleared = true;         // "Cleared" tag under dungeon names
-        bool  showIcon = true;            // map-marker icon beside the name (SkyUI's Interface/skyui/mapmarkerart.swf)
-        bool  showHold = true;            // hold / region under the name ("The Rift")
-        bool  showInterior = true;        // building name under the name when you are inside
-        int   stylePreset = 0;            // 0 custom, 1 minimal, 2 banner, 3 vanilla-like (see ApplyPreset)
+        bool        showLabel = true;             // persistent top-right label (needs Interface/LocationHUD.swf)
+        int         discoveryNotifications = 2;   // 0 off, 1 new only, 2 new + revisits
+        bool        showDiscoveredPrefix = true;  // prefix first-time popups with "Discovered: "
+        bool        suppressRepeats = true;
+        bool        rememberVisited = true;
+        int         anchor = 0;                   // 0 top-right, 1 top-left, 2 bottom-left, 3 bottom-right, 4 top-center, 5 bottom-center
+        float       marginX = 48.0f;
+        float       marginY = 42.0f;
+        float       subOffsetX = 0.0f;
+        float       subOffsetY = 0.0f;
+        float       timeOffsetX = 0.0f;
+        float       timeOffsetY = 0.0f;
+        float       trespassOffsetX = 0.0f;
+        float       trespassOffsetY = 0.0f;
+        float       textSize = 22.0f;
+        float       timeSize = 15.0f;
+        std::string textColor = "#FFFFFF";
+        std::string subColor = "#A8D5A2";
+        std::string timeColor = "#E6D8A8";
+        std::string trespassColor = "#FF4D4D";
+        bool        background = false;
+        int         bgOpacity = 50;               // percent
+        bool        hideInCombat = false;
+        bool        hideWhileSneaking = false;
+        int         dimAfterSeconds = 0;          // 0 = never dim
+        int         dimOpacity = 35;              // percent, used after dimming
+        bool        showCleared = true;           // "Cleared" tag under dungeon names
+        bool        showIcon = false;             // map-marker icon beside the name (SkyUI's Interface/skyui/mapmarkerart.swf)
+        bool        showHold = true;              // hold / region under the name ("The Rift")
+        bool        showInterior = true;          // building name under the name when you are inside
+        bool        showTime = false;             // in-game clock
+        bool        showDate = false;             // in-game day & month
+        bool        use24HourTime = false;        // false = 12h AM/PM, true = 24h
+        bool        showTrespassing = true;       // red "Trespassing: <place>" warning when trespassing
+        int         stylePreset = 0;              // 0 custom, 1 minimal, 2 banner, 3 vanilla-like (see ApplyPreset)
+        bool        debugLog = false;             // log per-change SWF diagnostics
     } g_settings;
+
+    std::string_view Trim(std::string_view a_sv)
+    {
+        while (!a_sv.empty() && std::isspace(static_cast<unsigned char>(a_sv.front()))) {
+            a_sv.remove_prefix(1);
+        }
+        while (!a_sv.empty() && std::isspace(static_cast<unsigned char>(a_sv.back()))) {
+            a_sv.remove_suffix(1);
+        }
+        return a_sv;
+    }
+
+    std::string NormalizeHexColor(std::string_view a_val, std::string_view a_fallback)
+    {
+        auto s = Trim(a_val);
+        if (!s.empty() && s.front() == '#') {
+            s.remove_prefix(1);
+        }
+        if (s.size() != 6) {
+            return std::string(a_fallback);
+        }
+        std::string out = "#";
+        out.reserve(7);
+        for (const char c : s) {
+            const auto uc = static_cast<unsigned char>(c);
+            if (!std::isxdigit(uc)) {
+                return std::string(a_fallback);
+            }
+            out.push_back(static_cast<char>(std::toupper(uc)));
+        }
+        return out;
+    }
+
+    void HexToFloat3(const std::string& a_hex, float a_out[3])
+    {
+        unsigned int r = 255, g = 255, b = 255;
+        if (a_hex.size() == 7 && a_hex.front() == '#') {
+            std::sscanf(a_hex.c_str() + 1, "%02x%02x%02x", &r, &g, &b);
+        }
+        a_out[0] = static_cast<float>(r) / 255.0f;
+        a_out[1] = static_cast<float>(g) / 255.0f;
+        a_out[2] = static_cast<float>(b) / 255.0f;
+    }
+
+    std::string Float3ToHex(const float a_col[3])
+    {
+        const auto toByte = [](float c) {
+            return static_cast<unsigned int>(std::clamp(c, 0.0f, 1.0f) * 255.0f + 0.5f);
+        };
+        char buf[8]{};
+        std::snprintf(buf, sizeof(buf), "#%02X%02X%02X", toByte(a_col[0]), toByte(a_col[1]), toByte(a_col[2]));
+        return buf;
+    }
 
     // A preset just sets the individual settings; every one of them stays editable afterwards.
     void ApplyPreset(int a_preset)
@@ -55,7 +129,7 @@ namespace
             s.textSize = 20.0f; s.dimAfterSeconds = 0; s.dimOpacity = 35;
             break;
         case 2:  // banner: everything, on a dark banner
-            s.background = true; s.bgOpacity = 70; s.showIcon = true; s.showHold = true; s.showInterior = true; s.showCleared = true;
+            s.background = true; s.bgOpacity = 70; s.showIcon = false; s.showHold = true; s.showInterior = true; s.showCleared = true;
             s.textSize = 22.0f; s.dimAfterSeconds = 0; s.dimOpacity = 35;
             break;
         case 3:  // vanilla-like: no banner, fades away a few seconds after you arrive
@@ -72,6 +146,8 @@ namespace
     std::string                    g_currentName;   // what the persistent label shows
     RE::FormID                     g_currentLocID = 0;
     std::string                    g_sub;           // small line under the name ("Bee and Barb · The Rift · Cleared")
+    std::string                    g_timeText;      // optional in-game clock / date line
+    std::string                    g_trespassText;  // optional red trespassing warning line
     int                            g_icon = 0;      // RE::MARKER_TYPE of the current place, 0 = no icon
     bool                           g_hide = false;  // combat / sneak hiding
     double                         g_seq = 0;       // bumped on every label change, SWF polls it
@@ -100,14 +176,19 @@ namespace
         std::ifstream f(a_path);
         std::string   line;
         while (std::getline(f, line)) {
-            const auto eq = line.find('=');
-            if (eq == std::string::npos || line.starts_with(';')) {
+            const auto trimmed = Trim(line);
+            if (trimmed.empty() || trimmed.starts_with(';') || trimmed.starts_with('[')) {
                 continue;
             }
-            const auto  key = line.substr(0, eq);
-            const char* v = line.c_str() + eq + 1;
-            const int   i = std::atoi(v);
-            const float x = static_cast<float>(std::atof(v));
+            const auto eq = trimmed.find('=');
+            if (eq == std::string_view::npos) {
+                continue;
+            }
+            const auto        key = Trim(trimmed.substr(0, eq));
+            const auto        val = Trim(trimmed.substr(eq + 1));
+            const std::string valStr(val);
+            const int         i = std::atoi(valStr.c_str());
+            const float       x = static_cast<float>(std::atof(valStr.c_str()));
             if (key == "iStylePreset") {
                 // Applied where it appears, so keys after it in the file override the preset (the menu writes it first).
                 ApplyPreset(std::clamp(i, 0, 3));
@@ -121,16 +202,42 @@ namespace
                 g_settings.showLabel = i != 0;
             } else if (key == "iDiscoveryNotifications") {
                 g_settings.discoveryNotifications = std::clamp(i, 0, 2);
+            } else if (key == "bShowDiscoveredPrefix") {
+                g_settings.showDiscoveredPrefix = i != 0;
             } else if (key == "bSuppressRepeatedCellUpdates") {
                 g_settings.suppressRepeats = i != 0;
             } else if (key == "bRememberVisitedLocations") {
                 g_settings.rememberVisited = i != 0;
+            } else if (key == "iAnchor") {
+                g_settings.anchor = std::clamp(i, 0, 5);
             } else if (key == "fMarginX") {
                 g_settings.marginX = x;
             } else if (key == "fMarginY") {
                 g_settings.marginY = x;
+            } else if (key == "fSubOffsetX") {
+                g_settings.subOffsetX = x;
+            } else if (key == "fSubOffsetY") {
+                g_settings.subOffsetY = x;
+            } else if (key == "fTimeOffsetX") {
+                g_settings.timeOffsetX = x;
+            } else if (key == "fTimeOffsetY") {
+                g_settings.timeOffsetY = x;
+            } else if (key == "fTrespassOffsetX") {
+                g_settings.trespassOffsetX = x;
+            } else if (key == "fTrespassOffsetY") {
+                g_settings.trespassOffsetY = x;
             } else if (key == "fTextSize") {
                 g_settings.textSize = x;
+            } else if (key == "fTimeSize") {
+                g_settings.timeSize = std::clamp(x, 8.0f, 36.0f);
+            } else if (key == "sTextColor") {
+                g_settings.textColor = NormalizeHexColor(val, "#FFFFFF");
+            } else if (key == "sSubTextColor") {
+                g_settings.subColor = NormalizeHexColor(val, "#A8D5A2");
+            } else if (key == "sTimeColor") {
+                g_settings.timeColor = NormalizeHexColor(val, "#E6D8A8");
+            } else if (key == "sTrespassColor") {
+                g_settings.trespassColor = NormalizeHexColor(val, "#FF4D4D");
             } else if (key == "bShowBackground") {
                 g_settings.background = i != 0;
             } else if (key == "iBackgroundOpacity") {
@@ -145,12 +252,23 @@ namespace
                 g_settings.dimOpacity = std::clamp(i, 0, 100);
             } else if (key == "bShowClearedTag") {
                 g_settings.showCleared = i != 0;
+            } else if (key == "bShowTime") {
+                g_settings.showTime = i != 0;
+            } else if (key == "bShowDate") {
+                g_settings.showDate = i != 0;
+            } else if (key == "b24HourTime") {
+                g_settings.use24HourTime = i != 0;
+            } else if (key == "bShowTrespassing") {
+                g_settings.showTrespassing = i != 0;
+            } else if (key == "bDebugLog") {
+                g_settings.debugLog = i != 0;
             }
         }
     }
 
     void LoadSettings()
     {
+        g_settings = Settings{};
         ParseIni(kIni);
         ParseIni(kUserIni);
     }
@@ -166,18 +284,36 @@ namespace
           << "bShowInteriorName=" << g_settings.showInterior << "\n"
           << "bShowCurrentLocation=" << g_settings.showLabel << "\n"
           << "iDiscoveryNotifications=" << g_settings.discoveryNotifications << "\n"
+          << "bShowDiscoveredPrefix=" << g_settings.showDiscoveredPrefix << "\n"
           << "bSuppressRepeatedCellUpdates=" << g_settings.suppressRepeats << "\n"
           << "bRememberVisitedLocations=" << g_settings.rememberVisited << "\n"
+          << "iAnchor=" << g_settings.anchor << "\n"
           << "fMarginX=" << g_settings.marginX << "\n"
           << "fMarginY=" << g_settings.marginY << "\n"
+          << "fSubOffsetX=" << g_settings.subOffsetX << "\n"
+          << "fSubOffsetY=" << g_settings.subOffsetY << "\n"
+          << "fTimeOffsetX=" << g_settings.timeOffsetX << "\n"
+          << "fTimeOffsetY=" << g_settings.timeOffsetY << "\n"
+          << "fTrespassOffsetX=" << g_settings.trespassOffsetX << "\n"
+          << "fTrespassOffsetY=" << g_settings.trespassOffsetY << "\n"
           << "fTextSize=" << g_settings.textSize << "\n"
+          << "fTimeSize=" << g_settings.timeSize << "\n"
+          << "sTextColor=" << g_settings.textColor << "\n"
+          << "sSubTextColor=" << g_settings.subColor << "\n"
+          << "sTimeColor=" << g_settings.timeColor << "\n"
+          << "sTrespassColor=" << g_settings.trespassColor << "\n"
           << "bShowBackground=" << g_settings.background << "\n"
           << "iBackgroundOpacity=" << g_settings.bgOpacity << "\n"
           << "bHideInCombat=" << g_settings.hideInCombat << "\n"
           << "bHideWhileSneaking=" << g_settings.hideWhileSneaking << "\n"
           << "iDimAfterSeconds=" << g_settings.dimAfterSeconds << "\n"
           << "iDimOpacity=" << g_settings.dimOpacity << "\n"
-          << "bShowClearedTag=" << g_settings.showCleared << "\n";
+          << "bShowClearedTag=" << g_settings.showCleared << "\n"
+          << "bShowTime=" << g_settings.showTime << "\n"
+          << "bShowDate=" << g_settings.showDate << "\n"
+          << "b24HourTime=" << g_settings.use24HourTime << "\n"
+          << "bShowTrespassing=" << g_settings.showTrespassing << "\n"
+          << "bDebugLog=" << g_settings.debugLog << "\n";
     }
 
     void Notify(std::string a_text)
@@ -269,6 +405,74 @@ namespace
         return out;
     }
 
+    std::string BuildTimeText()
+    {
+        if (!g_settings.showTime && !g_settings.showDate) {
+            return {};
+        }
+        const auto* cal = RE::Calendar::GetSingleton();
+        if (!cal) {
+            return {};
+        }
+        std::string out;
+        if (g_settings.showTime) {
+            const int h24 = std::clamp(static_cast<int>(cal->GetHour()), 0, 23);
+            const int min = std::clamp(static_cast<int>(cal->GetMinutes()), 0, 59);
+            char      buf[16]{};
+            if (g_settings.use24HourTime) {
+                std::snprintf(buf, sizeof(buf), "%02d:%02d", h24, min);
+            } else {
+                const int   h12 = (h24 % 12 == 0) ? 12 : (h24 % 12);
+                const char* ampm = (h24 >= 12) ? "PM" : "AM";
+                std::snprintf(buf, sizeof(buf), "%d:%02d %s", h12, min, ampm);
+            }
+            out = buf;
+        }
+        if (g_settings.showDate) {
+            const std::string dayName = cal->GetDayName();
+            const std::string monthName = cal->GetMonthName();
+            const int         dayNum = static_cast<int>(cal->GetDay());
+            const std::string suffix = cal->GetOrdinalSuffix();
+            const std::string dateStr = dayName + ", " + std::to_string(dayNum) + suffix + " of " + monthName;
+            out += out.empty() ? dateStr : " \xC2\xB7 " + dateStr;
+        }
+        return out;
+    }
+
+    std::string BuildTrespassText(const RE::BGSLocation* a_loc)
+    {
+        if (!g_settings.showTrespassing) {
+            return {};
+        }
+        const auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player || !player->IsTrespassing()) {
+            return {};
+        }
+        const auto* cell = player->GetParentCell();
+        std::string place;
+        if (cell && cell->IsInteriorCell() && cell->GetName() && *cell->GetName()) {
+            place = cell->GetName();
+        } else {
+            place = ResolveName(a_loc);
+        }
+        std::string owner;
+        if (cell) {
+            if (const auto* ownerForm = cell->GetOwner(); ownerForm && ownerForm->GetName() && *ownerForm->GetName()) {
+                owner = ownerForm->GetName();
+            }
+        }
+        if (!place.empty() && !owner.empty() && place != owner) {
+            return "Trespassing: " + place + " (" + owner + ")";
+        }
+        if (!place.empty()) {
+            return "Trespassing: " + place;
+        }
+        if (!owner.empty()) {
+            return "Trespassing (" + owner + ")";
+        }
+        return "Trespassing";
+    }
+
     // Main thread only. Makes sure our SWF is loaded into the HUD and pushes state to it.
     // The SWF polls _root.LHUD_* every frame, so load timing doesn't matter.
     void PushToHUD()
@@ -301,16 +505,31 @@ namespace
 
         using VT = RE::GFxMovie::SetVarType;
         movie->SetVariable("_root.LHUD_show", RE::GFxValue(g_settings.showLabel ? 1.0 : 0.0), VT::kNormal);
+        movie->SetVariable("_root.LHUD_anchor", RE::GFxValue(static_cast<double>(g_settings.anchor)), VT::kNormal);
         movie->SetVariable("_root.LHUD_marginX", RE::GFxValue(static_cast<double>(g_settings.marginX)), VT::kNormal);
         movie->SetVariable("_root.LHUD_marginY", RE::GFxValue(static_cast<double>(g_settings.marginY)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_subOffX", RE::GFxValue(static_cast<double>(g_settings.subOffsetX)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_subOffY", RE::GFxValue(static_cast<double>(g_settings.subOffsetY)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_timeOffX", RE::GFxValue(static_cast<double>(g_settings.timeOffsetX)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_timeOffY", RE::GFxValue(static_cast<double>(g_settings.timeOffsetY)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_trespOffX", RE::GFxValue(static_cast<double>(g_settings.trespassOffsetX)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_trespOffY", RE::GFxValue(static_cast<double>(g_settings.trespassOffsetY)), VT::kNormal);
         movie->SetVariable("_root.LHUD_size", RE::GFxValue(static_cast<double>(g_settings.textSize)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_timeSize", RE::GFxValue(static_cast<double>(g_settings.timeSize)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_color", g_settings.textColor.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_subColor", g_settings.subColor.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_timeColor", g_settings.timeColor.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_trespColor", g_settings.trespassColor.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_bg", RE::GFxValue(g_settings.background ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_bgAlpha", RE::GFxValue(static_cast<double>(g_settings.bgOpacity)), VT::kNormal);
         movie->SetVariable("_root.LHUD_hide", RE::GFxValue(g_hide ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimDelay", RE::GFxValue(static_cast<double>(g_settings.dimAfterSeconds)), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimAlpha", RE::GFxValue(static_cast<double>(g_settings.dimOpacity)), VT::kNormal);
         movie->SetVariable("_root.LHUD_icon", RE::GFxValue(g_settings.showIcon ? static_cast<double>(g_icon) : 0.0), VT::kNormal);
+        movie->SetVariable("_root.LHUD_dbgEnabled", RE::GFxValue(g_settings.debugLog ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_sub", g_sub.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_time", g_timeText.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_tresp", g_trespassText.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_name", g_currentName.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_seq", RE::GFxValue(g_seq), VT::kNormal);
     }
@@ -319,6 +538,8 @@ namespace
     {
         g_currentLocID = a_loc ? a_loc->GetFormID() : 0;
         g_sub = BuildSub(a_loc, a_name);
+        g_timeText = BuildTimeText();
+        g_trespassText = BuildTrespassText(a_loc);
         g_icon = IconType(a_loc);
         if (a_name == g_currentName) {
             SKSE::GetTaskInterface()->AddTask(PushToHUD);
@@ -361,7 +582,7 @@ namespace
             g_lastShown = name;
 
             if (isNew) {
-                Notify("Discovered: " + name);
+                Notify(g_settings.showDiscoveredPrefix ? "Discovered: " + name : name);
             } else if (g_settings.discoveryNotifications == 2) {
                 Notify(name);
             }
@@ -394,6 +615,9 @@ namespace
     // 0.6.9 diagnostic: log what the SWF reports about its text field (width, alpha, font) whenever it changes.
     void LogSwfDebug()
     {
+        if (!g_settings.debugLog) {
+            return;
+        }
         static std::string last;
         const auto ui = RE::UI::GetSingleton();
         const auto hud = ui ? ui->GetMenu(RE::HUDMenu::MENU_NAME) : nullptr;
@@ -407,6 +631,12 @@ namespace
     void Tick()
     {
         LogSwfDebug();
+        if (!g_settings.showLabel) {
+            return;
+        }
+        if (const auto* ui = RE::UI::GetSingleton(); !ui || ui->GameIsPaused()) {
+            return;
+        }
         const auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return;
@@ -415,9 +645,13 @@ namespace
                           (g_settings.hideWhileSneaking && player->IsSneaking());
         const auto* loc = g_currentLocID ? RE::TESForm::LookupByID<RE::BGSLocation>(g_currentLocID) : nullptr;
         auto        sub = BuildSub(loc, g_currentName);  // also catches walking into a building that shares the location
-        if (hide != g_hide || sub != g_sub) {
+        auto        timeText = BuildTimeText();
+        auto        trespassText = BuildTrespassText(loc);
+        if (hide != g_hide || sub != g_sub || timeText != g_timeText || trespassText != g_trespassText) {
             g_hide = hide;
             g_sub = std::move(sub);
+            g_timeText = std::move(timeText);
+            g_trespassText = std::move(trespassText);
             PushToHUD();
         }
     }
@@ -461,15 +695,60 @@ namespace
         changed |= Checkbox("Map-marker icon beside the name", &s.showIcon);
         changed |= Checkbox("Hold / region under the name (The Rift)", &s.showHold);
         changed |= Checkbox("Building name under the name when inside", &s.showInterior);
-        changed |= SliderFloat("Distance from right edge", &s.marginX, -200.0f, 600.0f, "%.0f");
-        changed |= SliderFloat("Distance from top edge", &s.marginY, -200.0f, 400.0f, "%.0f");
-        changed |= SliderFloat("Text size", &s.textSize, 12.0f, 48.0f, "%.0f");
-        changed |= Checkbox("Background banner behind label", &s.background);
-        changed |= SliderInt("Background opacity (%)", &s.bgOpacity, 0, 100);
         changed |= Checkbox("Show \"Cleared\" under cleared dungeons", &s.showCleared);
 
+        SeparatorText("Clock & Trespassing");
+        changed |= Checkbox("Show in-game clock", &s.showTime);
+        changed |= Checkbox("Show in-game date", &s.showDate);
+        changed |= Checkbox("Use 24-hour clock", &s.use24HourTime);
+        changed |= Checkbox("Show red trespassing warning", &s.showTrespassing);
+
+        SeparatorText("Position & Colors");
+        static const char* anchorNames[] = {
+            "Top-Right", "Top-Left", "Bottom-Left", "Bottom-Right", "Top-Center", "Bottom-Center"
+        };
+        changed |= Combo("Screen anchor", &s.anchor, anchorNames, 6);
+        changed |= SliderFloat("Main name X", &s.marginX, -200.0f, 1600.0f, "%.0f");
+        changed |= SliderFloat("Main name Y", &s.marginY, -200.0f, 1000.0f, "%.0f");
+        changed |= SliderFloat("Sub-line X offset", &s.subOffsetX, -1000.0f, 1000.0f, "%.0f");
+        changed |= SliderFloat("Sub-line Y offset", &s.subOffsetY, -600.0f, 600.0f, "%.0f");
+        changed |= SliderFloat("Clock/Date X offset", &s.timeOffsetX, -1000.0f, 1000.0f, "%.0f");
+        changed |= SliderFloat("Clock/Date Y offset", &s.timeOffsetY, -600.0f, 600.0f, "%.0f");
+        changed |= SliderFloat("Trespassing X offset", &s.trespassOffsetX, -1000.0f, 1000.0f, "%.0f");
+        changed |= SliderFloat("Trespassing Y offset", &s.trespassOffsetY, -600.0f, 600.0f, "%.0f");
+        changed |= SliderFloat("Text size", &s.textSize, 12.0f, 48.0f, "%.0f");
+        changed |= SliderFloat("Clock/Date size", &s.timeSize, 10.0f, 36.0f, "%.0f");
+
+        float mainRgb[3]{};
+        HexToFloat3(s.textColor, mainRgb);
+        if (ColorEdit3("Name text color", mainRgb)) {
+            s.textColor = Float3ToHex(mainRgb);
+            changed = true;
+        }
+        float subRgb[3]{};
+        HexToFloat3(s.subColor, subRgb);
+        if (ColorEdit3("Sub-line text color", subRgb)) {
+            s.subColor = Float3ToHex(subRgb);
+            changed = true;
+        }
+        float timeRgb[3]{};
+        HexToFloat3(s.timeColor, timeRgb);
+        if (ColorEdit3("Clock/Date text color", timeRgb)) {
+            s.timeColor = Float3ToHex(timeRgb);
+            changed = true;
+        }
+        float trespRgb[3]{};
+        HexToFloat3(s.trespassColor, trespRgb);
+        if (ColorEdit3("Trespassing warning color", trespRgb)) {
+            s.trespassColor = Float3ToHex(trespRgb);
+            changed = true;
+        }
+
+        changed |= Checkbox("Background banner behind label", &s.background);
+        changed |= SliderInt("Background opacity (%)", &s.bgOpacity, 0, 100);
+
         SeparatorText("Fading");
-        changed |= SliderInt("Dim after (seconds, 0 = never)", &s.dimAfterSeconds, 0, 60);
+        changed |= SliderInt("Dim after (seconds, 0 = never)", &s.dimAfterSeconds, 0, 600);
         changed |= SliderInt("Dimmed opacity (%)", &s.dimOpacity, 0, 100);
         changed |= Checkbox("Hide in combat", &s.hideInCombat);
         changed |= Checkbox("Hide while sneaking", &s.hideWhileSneaking);
@@ -478,7 +757,9 @@ namespace
         if (g_popupModPresent) {
             TextDisabled("Dynamic Location Popups detected: our popups are off.");
         }
-        changed |= SliderInt("0 = off, 1 = new only, 2 = new + visited", &s.discoveryNotifications, 0, 2);
+        static const char* popupModes[] = { "Off", "New locations only", "New + visited locations" };
+        changed |= Combo("Popup mode", &s.discoveryNotifications, popupModes, 3);
+        changed |= Checkbox("Prefix new locations with \"Discovered: \"", &s.showDiscoveredPrefix);
         changed |= Checkbox("Don't repeat the same name twice in a row", &s.suppressRepeats);
         changed |= Checkbox("Remember visited locations in saves", &s.rememberVisited);
 
@@ -489,12 +770,22 @@ namespace
             SaveUserSettings();
             SKSE::GetTaskInterface()->AddTask(PushToHUD);
         }
+
+        SeparatorText("Reset");
+        if (Button("Reset to INI defaults")) {
+            std::error_code ec;
+            std::filesystem::remove(kUserIni, ec);
+            LoadSettings();
+            SKSE::GetTaskInterface()->AddTask(PushToHUD);
+        }
     }
 
     void OnRevert(SKSE::SerializationInterface*)
     {
         g_visited.clear();
         g_lastShown.clear();
+        g_timeText.clear();
+        g_trespassText.clear();
     }
 
     void OnSave(SKSE::SerializationInterface* a_ser)

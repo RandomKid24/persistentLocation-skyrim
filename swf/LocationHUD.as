@@ -7,9 +7,22 @@ class LocationHUD extends MovieClip
 {
 var lastSeq = -1;
 var lastSub = "";
+var lastTime = "";
+var lastTresp = "";
+var lastColor = "";
+var lastSubColor = "";
+var lastTimeColor = "";
+var lastTimeSize = 0;
+var lastTrespColor = "";
+var lastAlign = "";
+var lastSubAlign = "";
+var lastTimeAlign = "";
+var lastTrespAlign = "";
 var changedAt = 0;
 var hasName = false;
 var hasSub = false;
+var hasTime = false;
+var hasTresp = false;
 var lastDbg = "";
 var FACE = "$EverywhereFont";
 
@@ -79,6 +92,7 @@ var ICONS = [
 var iconType = 0;
 var iconReady = false;
 var iconW = 0;
+var iconH = 0;
 var iconOffX = 0;
 var iconOffY = 0;
 var ICON_SIZE = 22;
@@ -92,11 +106,12 @@ this._alpha = 0;
 }
 
 // htmlText with the font face inline (Scaleform only binds $EverywhereFont through the markup). " " for empty.
-function setText(field, value, size, color)
+function setText(field, value, size, color, align)
 {
 var v = (value == undefined || value == "") ? " " : String(value);
 v = v.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;");
-field.htmlText = '<p align="right"><font face="' + this.FACE + '" size="' + size + '" color="' + color + '">' + v + '</font></p>';
+var a = (align == "left" || align == "center" || align == "right") ? align : "right";
+field.htmlText = '<p align="' + a + '"><font face="' + this.FACE + '" size="' + size + '" color="' + color + '">' + v + '</font></p>';
 }
 
 function onEnterFrame()
@@ -106,30 +121,111 @@ var vr = Stage["visibleRect"];
 var x0 = vr != undefined ? vr.x : 0;
 var y0 = vr != undefined ? vr.y : 0;
 var w = vr != undefined ? vr.width : 1280;
+var h = vr != undefined ? vr.height : 720;
 
+var anchor = r.LHUD_anchor == undefined ? 0 : Math.floor(r.LHUD_anchor);
+var align = (anchor == 1 || anchor == 2) ? "left" : ((anchor == 4 || anchor == 5) ? "center" : "right");
+var mx = r.LHUD_marginX == undefined ? 48 : r.LHUD_marginX;
+var my = r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY;
 var size = r.LHUD_size;
 var k = (size == undefined || size < 6 ? 22 : size) / 22;
 this._xscale = k * 100;
 this._yscale = k * 100;
-this._x = x0 + w - (r.LHUD_marginX == undefined ? 48 : r.LHUD_marginX) - 640 * k;
-this._y = y0 + (r.LHUD_marginY == undefined ? 42 : r.LHUD_marginY);
 
-if (r.LHUD_seq != undefined && r.LHUD_seq != this.lastSeq) {
+var timeSize = (r.LHUD_timeSize == undefined || r.LHUD_timeSize < 8) ? 15 : r.LHUD_timeSize;
+var timeLineH = Math.max(18, Math.round(timeSize * 1.35));
+var boxH = 40 + (this.hasSub ? 18 : 0) + (this.hasTime ? timeLineH : 0) + (this.hasTresp ? 18 : 0);
+if (boxH < 42) { boxH = 42; }
+if (align == "left") {
+this._x = x0 + mx;
+} else if (align == "center") {
+this._x = x0 + w / 2 + mx - 320 * k;
+} else {
+this._x = x0 + w - mx - 640 * k;
+}
+if (anchor == 2 || anchor == 3 || anchor == 5) {
+this._y = y0 + h - my - boxH * k;
+} else {
+this._y = y0 + my;
+}
+
+var col = (r.LHUD_color == undefined || r.LHUD_color == "") ? "#FFFFFF" : r.LHUD_color;
+var subCol = (r.LHUD_subColor == undefined || r.LHUD_subColor == "") ? "#A8D5A2" : r.LHUD_subColor;
+var timeCol = (r.LHUD_timeColor == undefined || r.LHUD_timeColor == "") ? "#E6D8A8" : r.LHUD_timeColor;
+var trespCol = (r.LHUD_trespColor == undefined || r.LHUD_trespColor == "") ? "#FF4D4D" : r.LHUD_trespColor;
+
+if (r.LHUD_seq != undefined) {
+var seqChanged = r.LHUD_seq != this.lastSeq;
+if (seqChanged || col != this.lastColor || align != this.lastAlign) {
 this.lastSeq = r.LHUD_seq;
-this.setText(this.tf, r.LHUD_name, 22, "#FFFFFF");
-this.setText(this.tfShadow, r.LHUD_name, 22, "#000000");
+this.lastColor = col;
+this.lastAlign = align;
+this.setText(this.tf, r.LHUD_name, 22, col, align);
+this.setText(this.tfShadow, r.LHUD_name, 22, "#000000", align);
 this.hasName = r.LHUD_name != undefined && r.LHUD_name != "";
+if (seqChanged) {
 this.changedAt = getTimer();
 this._alpha = 0; // fade the new name in
 }
+}
+}
 
 var sub = r.LHUD_sub == undefined ? "" : r.LHUD_sub;
-if (sub != this.lastSub) {
+if (sub != this.lastSub || subCol != this.lastSubColor || align != this.lastSubAlign) {
 this.lastSub = sub;
-this.setText(this.tfSub, sub, 13, "#A8D5A2");
-this.setText(this.tfSubShadow, sub, 13, "#000000");
+this.lastSubColor = subCol;
+this.lastSubAlign = align;
+this.setText(this.tfSub, sub, 13, subCol, align);
+this.setText(this.tfSubShadow, sub, 13, "#000000", align);
 this.hasSub = sub != "";
 }
+
+var tm = r.LHUD_time == undefined ? "" : r.LHUD_time;
+if (tm != this.lastTime || timeCol != this.lastTimeColor || timeSize != this.lastTimeSize || align != this.lastTimeAlign) {
+this.lastTime = tm;
+this.lastTimeColor = timeCol;
+this.lastTimeSize = timeSize;
+this.lastTimeAlign = align;
+this.setText(this.tfTime, tm, timeSize, timeCol, align);
+this.setText(this.tfTimeShadow, tm, timeSize, "#000000", align);
+this.hasTime = tm != "";
+}
+
+var tr = r.LHUD_tresp == undefined ? "" : r.LHUD_tresp;
+if (tr != this.lastTresp || trespCol != this.lastTrespColor || align != this.lastTrespAlign) {
+this.lastTresp = tr;
+this.lastTrespColor = trespCol;
+this.lastTrespAlign = align;
+this.setText(this.tfTrespass, tr, 13, trespCol, align);
+this.setText(this.tfTrespassShadow, tr, 13, "#000000", align);
+this.hasTresp = tr != "";
+}
+
+// Position each secondary text field independently (0,0 = neatly stacked below the previous active line).
+var sx = r.LHUD_subOffX == undefined ? 0 : r.LHUD_subOffX;
+var sy = r.LHUD_subOffY == undefined ? 0 : r.LHUD_subOffY;
+var tx = r.LHUD_timeOffX == undefined ? 0 : r.LHUD_timeOffX;
+var ty = r.LHUD_timeOffY == undefined ? 0 : r.LHUD_timeOffY;
+var rx = r.LHUD_trespOffX == undefined ? 0 : r.LHUD_trespOffX;
+var ry = r.LHUD_trespOffY == undefined ? 0 : r.LHUD_trespOffY;
+
+var nextY = 31;
+this.tfSub._x = sx;
+this.tfSub._y = nextY + sy;
+this.tfSubShadow._x = sx + 1;
+this.tfSubShadow._y = nextY + sy + 1;
+if (this.hasSub) { nextY += 18; }
+
+this.tfTime._x = tx;
+this.tfTime._y = nextY + ty;
+this.tfTimeShadow._x = tx + 1;
+this.tfTimeShadow._y = nextY + ty + 1;
+if (this.hasTime) { nextY += timeLineH; }
+
+this.tfTrespass._x = rx;
+this.tfTrespass._y = nextY + ry;
+this.tfTrespassShadow._x = rx + 1;
+this.tfTrespassShadow._y = nextY + ry + 1;
 
 var target = 0;
 if (r.LHUD_show == 1 && this.hasName && r.LHUD_hide != 1) {
@@ -154,6 +250,7 @@ if (this.iconReady && want != this.iconType) {
 this.iconType = want;
 this.iconHolder.ic.removeMovieClip();
 this.iconW = 0;
+this.iconH = 0;
 if (want > 0 && this.ICONS[want - 1] != undefined) {
 var ic = this.iconHolder.attachMovie(this.ICONS[want - 1], "ic", 1);
 if (ic != undefined) {
@@ -168,6 +265,7 @@ var b = this.iconHolder.getBounds(this);
 this.iconOffX = -b.xMin;
 this.iconOffY = -b.yMin;
 this.iconW = b.xMax - b.xMin;
+this.iconH = b.yMax - b.yMin;
 }
 }
 }
@@ -176,24 +274,41 @@ if (this.iconHolder != undefined) {
 this.iconHolder._visible = hasIcon;
 }
 
-// Fit the banner to the text: right edge fixed at x=650 (text is right-aligned to 640), grows left with the widest line; taller when the sub line is shown.
+// Fit the banner to the text and anchor edge according to alignment.
 var tw = Math.max(this.tf.textWidth + (hasIcon ? this.iconW + this.ICON_GAP : 0), this.tfSub.textWidth);
+if (this.hasTime) { tw = Math.max(tw, this.tfTime.textWidth); }
+if (this.hasTresp) { tw = Math.max(tw, this.tfTrespass.textWidth); }
 if (hasIcon) {
+if (align == "left") {
+this.iconHolder._x = 4 + this.tf.textWidth + this.ICON_GAP + this.iconOffX;
+} else if (align == "center") {
+this.iconHolder._x = 320 - this.tf.textWidth / 2 - this.ICON_GAP - this.iconW + this.iconOffX;
+} else {
 this.iconHolder._x = 640 - 4 - this.tf.textWidth - this.ICON_GAP - this.iconW + this.iconOffX;
-this.iconHolder._y = 15 - this.iconW / 2 + this.iconOffY;
+}
+this.iconHolder._y = 15 - this.iconH / 2 + this.iconOffY;
 }
 this.bg._width = Math.max(tw + 120, 160);
-this.bg._height = !this.hasSub ? 42 : 58;
+this.bg.panel._height = boxH;
+this.bg.ruleBottom._y = boxH - 1;
+if (align == "left") {
+this.bg._x = -10;
+} else if (align == "center") {
+this.bg._x = 320 - this.bg._width / 2;
+} else {
 this.bg._x = 650 - this.bg._width;
+}
 this.bg._y = -6;
 this.bg._visible = r.LHUD_bg == 1;
 this.bg._alpha = r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha;
 this._alpha += (target - this._alpha) * 0.15;
 
-// Read back by LocationHUD.dll (Tick) into LocationHUD.log.
+// Read back by LocationHUD.dll (Tick) into LocationHUD.log only when bDebugLog=1.
+if (r.LHUD_dbgEnabled == 1) {
 var kids = "";
 for (var n in this) { if (typeof this[n] == "object" || typeof this[n] == "movieclip") { kids += n + ","; } }
 var dbg = "kids=" + kids + " icon=" + this.iconType + "/" + this.iconReady + "/" + this.iconW + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this._alpha) + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
 if (dbg != this.lastDbg) { this.lastDbg = dbg; r.LHUD_dbg = dbg; }
+}
 }
 }

@@ -1,13 +1,15 @@
 # Changelog
 
 ## 7.1.0
-- **Map-marker icon** beside the name (city, town, cave, fort, ruins, shack, the nine hold capitals and castles, Solstheim markers...). Uses SkyUI's own `Interface/skyui/mapmarkerart.swf`, loaded at runtime, so no art is bundled and nothing is redistributed. The marker type comes from the location's map marker (or its nearest parent that has one). No SkyUI, no icon, nothing breaks. `bShowIcon`.
-- **Hold / region line** under the name: "Riften" / "The Rift". `bShowHold`.
-- **Building name line**: inside a building the cell name shows under the place, e.g. "Riften" / "Bee and Barb · The Rift". Updates when you walk into a building that shares the location. `bShowInteriorName`.
-- The line under the name is now `building · hold · Cleared`, each part skipped when empty or equal to the name.
-- **Style presets** `iStylePreset`: 1 minimal, 2 banner, 3 vanilla-like. A preset only sets the other options and keys after it override it, so everything stays editable. Buttons on the SKSE Menu Framework page; changing any option by hand switches to "Custom".
-- All new options are in `LocationHUD.ini`, `LocationHUD_User.ini` and the in-game menu.
-- Untested in game: icons and sub lines. The `SWF:` log line now includes `icon=<type>/<loaded>/<width>`.
+- **Minimal defaults preserved:** `iDimAfterSeconds=0` (never dim), `bShowIcon=0` (icons off by default), and `bShowBackground=0` (no banner by default, clean shadow text).
+- **Custom screen positioning & independent text offsets:** `iAnchor` (`0..5` corners/centers with automatic text alignment), widened `fMarginX` / `fMarginY`, plus separate X/Y offsets for each text block (`fSubOffsetX/Y`, `fTimeOffsetX/Y`, `fTrespassOffsetX/Y`).
+- **Editable colors:** `sTextColor`, `sSubTextColor`, `sTimeColor`, and `sTrespassColor` in `LocationHUD.ini` and live color pickers in SKSE Menu Framework.
+- **Trespassing warning (`bShowTrespassing`):** shows `"Trespassing: <Building> (<Owner>)"` in red (`#FF4D4D`) when trespassing, toggleable via INI and in-game menu.
+- **In-game Clock & Date (`bShowTime`, `bShowDate`, `b24HourTime`, `fTimeSize`):** optional clock and Skyrim-formatted date (`Morndas, 17th of Frostfall`), toggleable and resizable via INI and menu.
+- **Discovery popup controls:** added `bShowDiscoveredPrefix` (`0` hides `"Discovered: "` while keeping location popups; `iDiscoveryNotifications=0` disables popups completely) and dropdown selector in the menu.
+- **Hold / region, building name & optional SkyUI icons:** `bShowHold`, `bShowInteriorName`, optional `bShowIcon` (`Interface/skyui/mapmarkerart.swf`), and **Style presets** (`iStylePreset`: 1 minimal, 2 banner, 3 vanilla-like) plus a **Reset to INI defaults** button.
+- **Stability & polish:** fixed INI whitespace/CRLF parsing, aligned `dimAfterSeconds` defaults and clamp (`0..600`), paused `Tick()` when menus pause the game or label is hidden, gated per-frame SWF debug reflection behind `bDebugLog=0`, and kept banner border hairlines crisp when resizing.
+- **Status:** Base SWF generation verified (`make_base_swf.py` / `swf_dump.py`); DLL + compiled SWF still require Windows/CI build and in-game testing. See [docs/VERSIONS.md](docs/VERSIONS.md) for the full stability and release history.
 
 ## 7.0.0
 **Where Tf Am I? (WTAI)**
