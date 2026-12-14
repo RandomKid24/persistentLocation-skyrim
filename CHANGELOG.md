@@ -1,6 +1,6 @@
 # Changelog
 
-## 7.1.0
+## 8.0.0
 - **Minimal defaults preserved:** `iDimAfterSeconds=0` (never dim), `bShowIcon=0` (icons off by default), and `bShowBackground=0` (no banner by default, clean shadow text).
 - **Custom screen positioning & independent text offsets:** `iAnchor` (`0..5` corners/centers with automatic text alignment), widened `fMarginX` / `fMarginY`, plus separate X/Y offsets for each text block (`fSubOffsetX/Y`, `fTimeOffsetX/Y`, `fTrespassOffsetX/Y`).
 - **Editable colors:** `sTextColor`, `sSubTextColor`, `sTimeColor`, and `sTrespassColor` in `LocationHUD.ini` and live color pickers in SKSE Menu Framework.

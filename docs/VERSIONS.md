@@ -1,6 +1,6 @@
 # Version & Stability Log
 
-Summary of every version in this repository (`v0.4.0` through `v7.1.0`), what changed, and which version is confirmed stable in-game.
+Summary of every version in this repository (`v0.4.0` through `v8.0.0`), what changed, and which version is confirmed stable in-game.
 
 > **Most stable confirmed release:** **`v7.0.0`** (the 12th GitHub release). It is the first release where the persistent label text, smooth fade, `registerClass` SWF binding, and `iDimAfterSeconds=0` (never dim) were all **confirmed working in-game**.
 
@@ -10,7 +10,7 @@ Summary of every version in this repository (`v0.4.0` through `v7.1.0`), what ch
 
 | Version | Release Tag | Status | What It's Known For |
 |---|---|---|---|
-| **v7.1.0** | *(ready to tag)* | Built/verified locally (SWF script); **needs CI build + in-game test** | Minimal defaults (`bShowIcon=0`, `iDimAfterSeconds=0`, `bShowBackground=0`), custom colors, anchor + per-text X/Y movement, red trespassing warning, Skyrim clock/date, `"Discovered: "` toggle, hold/building sub-line, presets |
+| **v8.0.0** | `v8.0.0` | Built/verified locally (SWF script); **needs CI build + in-game test** | Minimal defaults (`bShowIcon=0`, `iDimAfterSeconds=0`, `bShowBackground=0`), custom colors, anchor + per-text X/Y movement, red trespassing warning, Skyrim clock/date, `"Discovered: "` toggle, hold/building sub-line, presets |
 | **v7.0.0** | `v7.0.0` | **Confirmed working in-game (Most Stable)** | Fixed the blank label text (`this.` scope fix in AS2), renamed display title to **Where Tf Am I? (WTAI)**, set `iDimAfterSeconds=0` default |
 | **v0.6.9** | `v0.6.9` | Broken text (`undefined`) | Switched `setText` to `htmlText` (`$EverywhereFont`), added `SWF:` log readback, updated `SKSEMenuFramework.h` |
 | **v0.6.8** | `v0.6.8` | Broken text (`undefined`) | Tried preserving EditText formatting like Modern Wait Menu |
@@ -28,7 +28,7 @@ Summary of every version in this repository (`v0.4.0` through `v7.1.0`), what ch
 
 ## Detailed Version Notes
 
-### `v7.1.0` (Current Workspace — Ready for Release)
+### `v8.0.0` (Latest Release)
 * **Minimal defaults kept:** `iDimAfterSeconds=0` (never dim), `bShowIcon=0` (icons off by default), `bShowBackground=0` (clean text with shadow, no box behind it).
 * **Move everything anywhere:** `iAnchor` (`0..5`: Top-Right, Top-Left, Bottom-Left, Bottom-Right, Top-Center, Bottom-Center), full-screen `fMarginX` / `fMarginY`, plus independent X/Y offsets for `fSubOffsetX/Y`, `fTimeOffsetX/Y`, and `fTrespassOffsetX/Y`.
 * **Editable colors:** `sTextColor`, `sSubTextColor`, `sTimeColor`, `sTrespassColor` in `LocationHUD.ini` and live color pickers in SKSE Menu Framework.
