@@ -1,5 +1,12 @@
 # Changelog
 
+## 9.0.0
+- **Clean white-only location label by default:** turned off Hold name (`bShowHold=0`) and duplicate interior building line (`bShowInteriorName=0`), switched `sSubTextColor` default to `#FFFFFF` (no green text), and normalized punctuation in `SamePlaceName()` so apostrophe differences don't duplicate names.
+- **Trespassing warning below compass (`bTrespassAtObjective=1`, `bTrespassBg=0`):** renders `"Warning: Trespassing in <location>"` centered below the compass / Objective line (`HUDMovieBaseInstance.QuestUpdateBaseInstance`), staying visible while trespassing and pausing automatically during real quest notifications.
+- **Separate colors for warning & location:** `sTrespassColor` (default `#FF4D4D`) colors `"Warning: Trespassing in "` and `sTrespassLocColor` (default `#FFFFFF`) colors `<location>` independently, both editable in INI and SKSE Menu Framework.
+- **Optional black `bg` behind warning (`bTrespassBg=0`):** reuses the existing black vector `bg` (`sprite 10`), turned off by default for a clean text look.
+- **Redesigned SKSE Menu Framework page:** cleaner sections and plain-English labels (`Quick Presets`, `Location Label`, `Extra Location Info`, `Trespassing Warning`, `In-Game Clock & Date`, `Auto-Fade & Visibility`, `Location Entry Popups`, `Reset`), plus a temporary **`Preview trespassing on HUD`** toggle to position it live in-game.
+
 ## 8.0.0
 - **Minimal defaults preserved:** `iDimAfterSeconds=0` (never dim), `bShowIcon=0` (icons off by default), and `bShowBackground=0` (no banner by default, clean shadow text).
 - **Custom screen positioning & independent text offsets:** `iAnchor` (`0..5` corners/centers with automatic text alignment), widened `fMarginX` / `fMarginY`, plus separate X/Y offsets for each text block (`fSubOffsetX/Y`, `fTimeOffsetX/Y`, `fTrespassOffsetX/Y`).

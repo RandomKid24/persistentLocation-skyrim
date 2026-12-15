@@ -262,16 +262,21 @@ var lastSeq = -1;
 var lastSub = "";
 var lastTime = "";
 var lastTresp = "";
+var lastTrespLoc = "";
 var lastColor = "";
 var lastSubColor = "";
 var lastTimeColor = "";
 var lastTimeSize = 0;
 var lastTrespColor = "";
+var lastTrespLocColor = "";
 var lastAlign = "";
 var lastSubAlign = "";
 var lastTimeAlign = "";
 var lastTrespAlign = "";
+var lastTrespObj = -1;
 var changedAt = 0;
+var locAlpha = 0;
+var trespAlpha = 0;
 var hasName = false;
 var hasSub = false;
 var hasTime = false;
@@ -355,16 +360,41 @@ function LocationHUD()
 {
 super();
 this.changedAt = getTimer();
-this._alpha = 0;
+this._alpha = 100;
+this.locAlpha = 0;
+this.trespAlpha = 0;
+}
+
+function escapeHtml(value)
+{
+var v = (value == undefined || value == "") ? "" : String(value);
+return v.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;");
 }
 
 // htmlText with the font face inline (Scaleform only binds $EverywhereFont through the markup). " " for empty.
 function setText(field, value, size, color, align)
 {
-var v = (value == undefined || value == "") ? " " : String(value);
-v = v.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;");
+var v = this.escapeHtml(value);
+if (v == "") { v = " "; }
 var a = (align == "left" || align == "center" || align == "right") ? align : "right";
 field.htmlText = '<p align="' + a + '"><font face="' + this.FACE + '" size="' + size + '" color="' + color + '">' + v + '</font></p>';
+}
+
+function setTrespassText(field, prefix, loc, size, col1, col2, align)
+{
+var p = this.escapeHtml(prefix);
+var l = this.escapeHtml(loc);
+var a = (align == "left" || align == "center" || align == "right") ? align : "center";
+if (p == "" && l == "") {
+field.htmlText = '<p align="' + a + '"><font face="' + this.FACE + '" size="' + size + '" color="' + col1 + '"> </font></p>';
+return;
+}
+var html = '<p align="' + a + '"><font face="' + this.FACE + '" size="' + size + '" color="' + col1 + '">' + p + '</font>';
+if (l != "") {
+html += '<font face="' + this.FACE + '" size="' + size + '" color="' + col2 + '">' + l + '</font>';
+}
+html += '</p>';
+field.htmlText = html;
 }
 
 function onEnterFrame()
@@ -385,9 +415,10 @@ var k = (size == undefined || size < 6 ? 22 : size) / 22;
 this._xscale = k * 100;
 this._yscale = k * 100;
 
+var trespAtObj = r.LHUD_trespAtObj == undefined ? 1 : (r.LHUD_trespAtObj == 1 ? 1 : 0);
 var timeSize = (r.LHUD_timeSize == undefined || r.LHUD_timeSize < 8) ? 15 : r.LHUD_timeSize;
 var timeLineH = Math.max(18, Math.round(timeSize * 1.35));
-var boxH = 40 + (this.hasSub ? 18 : 0) + (this.hasTime ? timeLineH : 0) + (this.hasTresp ? 18 : 0);
+var boxH = 40 + (this.hasSub ? 18 : 0) + (this.hasTime ? timeLineH : 0) + (this.hasTresp && trespAtObj == 0 ? 18 : 0);
 if (boxH < 42) { boxH = 42; }
 if (align == "left") {
 this._x = x0 + mx;
@@ -403,9 +434,10 @@ this._y = y0 + my;
 }
 
 var col = (r.LHUD_color == undefined || r.LHUD_color == "") ? "#FFFFFF" : r.LHUD_color;
-var subCol = (r.LHUD_subColor == undefined || r.LHUD_subColor == "") ? "#A8D5A2" : r.LHUD_subColor;
+var subCol = (r.LHUD_subColor == undefined || r.LHUD_subColor == "") ? "#FFFFFF" : r.LHUD_subColor;
 var timeCol = (r.LHUD_timeColor == undefined || r.LHUD_timeColor == "") ? "#E6D8A8" : r.LHUD_timeColor;
 var trespCol = (r.LHUD_trespColor == undefined || r.LHUD_trespColor == "") ? "#FF4D4D" : r.LHUD_trespColor;
+var trespLocCol = (r.LHUD_trespLocColor == undefined || r.LHUD_trespLocColor == "") ? "#FFFFFF" : r.LHUD_trespLocColor;
 
 if (r.LHUD_seq != undefined) {
 var seqChanged = r.LHUD_seq != this.lastSeq;
@@ -418,7 +450,7 @@ this.setText(this.tfShadow, r.LHUD_name, 22, "#000000", align);
 this.hasName = r.LHUD_name != undefined && r.LHUD_name != "";
 if (seqChanged) {
 this.changedAt = getTimer();
-this._alpha = 0; // fade the new name in
+this.locAlpha = 0; // fade the new name in
 }
 }
 }
@@ -445,13 +477,19 @@ this.hasTime = tm != "";
 }
 
 var tr = r.LHUD_tresp == undefined ? "" : r.LHUD_tresp;
-if (tr != this.lastTresp || trespCol != this.lastTrespColor || align != this.lastTrespAlign) {
+var trLoc = r.LHUD_trespLoc == undefined ? "" : r.LHUD_trespLoc;
+var trespAlign = trespAtObj == 1 ? "center" : align;
+var trespSize = trespAtObj == 1 ? 16 : 13;
+if (tr != this.lastTresp || trLoc != this.lastTrespLoc || trespCol != this.lastTrespColor || trespLocCol != this.lastTrespLocColor || trespAlign != this.lastTrespAlign || trespAtObj != this.lastTrespObj) {
 this.lastTresp = tr;
+this.lastTrespLoc = trLoc;
 this.lastTrespColor = trespCol;
-this.lastTrespAlign = align;
-this.setText(this.tfTrespass, tr, 13, trespCol, align);
-this.setText(this.tfTrespassShadow, tr, 13, "#000000", align);
-this.hasTresp = tr != "";
+this.lastTrespLocColor = trespLocCol;
+this.lastTrespAlign = trespAlign;
+this.lastTrespObj = trespAtObj;
+this.setTrespassText(this.trespBox.tfTrespass, tr, trLoc, trespSize, trespCol, trespLocCol, trespAlign);
+this.setTrespassText(this.trespBox.tfTrespassShadow, tr, trLoc, trespSize, "#000000", "#000000", trespAlign);
+this.hasTresp = tr != "" || trLoc != "";
 }
 
 // Position each secondary text field independently (0,0 = neatly stacked below the previous active line).
@@ -475,10 +513,38 @@ this.tfTimeShadow._x = tx + 1;
 this.tfTimeShadow._y = nextY + ty + 1;
 if (this.hasTime) { nextY += timeLineH; }
 
-this.tfTrespass._x = rx;
-this.tfTrespass._y = nextY + ry;
-this.tfTrespassShadow._x = rx + 1;
-this.tfTrespassShadow._y = nextY + ry + 1;
+var questBusy = false;
+if (trespAtObj == 1) {
+var objX = x0 + w / 2 + rx;
+var objY = y0 + 128 + ry;
+var q = r.HUDMovieBaseInstance.QuestUpdateBaseInstance;
+if (q != undefined) {
+var pt = { x: 0, y: 0 };
+q.localToGlobal(pt);
+if (pt.y > y0 + 50 && pt.y < y0 + h - 40) {
+objY = Math.max(pt.y, y0 + 120) + ry;
+}
+questBusy = q._visible && q._currentframe > 1 && q._alpha > 5;
+}
+this.trespBox._xscale = 100 / k;
+this.trespBox._yscale = 100 / k;
+this.trespBox._x = (objX - this._x) / k;
+this.trespBox._y = (objY - this._y) / k;
+var tbw = Math.max(this.trespBox.tfTrespass.textWidth + 140, 280);
+this.trespBox.bg._width = tbw;
+this.trespBox.bg.panel._height = 36;
+this.trespBox.bg.ruleBottom._y = 35;
+this.trespBox.bg._x = -tbw / 2;
+this.trespBox.bg._y = -6;
+this.trespBox.bg._visible = r.LHUD_trespBg == 1;
+this.trespBox.bg._alpha = r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha;
+} else {
+this.trespBox._xscale = 100;
+this.trespBox._yscale = 100;
+this.trespBox._x = 320 + rx;
+this.trespBox._y = nextY + ry;
+this.trespBox.bg._visible = false;
+}
 
 var target = 0;
 if (r.LHUD_show == 1 && this.hasName && r.LHUD_hide != 1) {
@@ -530,7 +596,7 @@ this.iconHolder._visible = hasIcon;
 // Fit the banner to the text and anchor edge according to alignment.
 var tw = Math.max(this.tf.textWidth + (hasIcon ? this.iconW + this.ICON_GAP : 0), this.tfSub.textWidth);
 if (this.hasTime) { tw = Math.max(tw, this.tfTime.textWidth); }
-if (this.hasTresp) { tw = Math.max(tw, this.tfTrespass.textWidth); }
+if (this.hasTresp && trespAtObj == 0) { tw = Math.max(tw, this.trespBox.tfTrespass.textWidth); }
 if (hasIcon) {
 if (align == "left") {
 this.iconHolder._x = 4 + this.tf.textWidth + this.ICON_GAP + this.iconOffX;
@@ -553,14 +619,29 @@ this.bg._x = 650 - this.bg._width;
 }
 this.bg._y = -6;
 this.bg._visible = r.LHUD_bg == 1;
-this.bg._alpha = r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha;
-this._alpha += (target - this._alpha) * 0.15;
+
+this.locAlpha += (target - this.locAlpha) * 0.15;
+this.tf._alpha = this.locAlpha;
+this.tfShadow._alpha = this.locAlpha;
+this.tfSub._alpha = this.locAlpha;
+this.tfSubShadow._alpha = this.locAlpha;
+this.tfTime._alpha = this.locAlpha;
+this.tfTimeShadow._alpha = this.locAlpha;
+if (this.iconHolder != undefined) {
+this.iconHolder._alpha = this.locAlpha;
+}
+this.bg._alpha = (r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha) * (this.locAlpha / 100);
+
+var trespTarget = (this.hasTresp && !questBusy && (trespAtObj == 1 || (r.LHUD_show == 1 && r.LHUD_hide != 1))) ? 100 : 0;
+this.trespAlpha += (trespTarget - this.trespAlpha) * 0.15;
+this.trespBox._alpha = trespAtObj == 1 ? this.trespAlpha : Math.min(this.trespAlpha, this.locAlpha);
+this.trespBox._visible = this.trespBox._alpha > 0.5;
 
 // Read back by LocationHUD.dll (Tick) into LocationHUD.log only when bDebugLog=1.
 if (r.LHUD_dbgEnabled == 1) {
 var kids = "";
 for (var n in this) { if (typeof this[n] == "object" || typeof this[n] == "movieclip") { kids += n + ","; } }
-var dbg = "kids=" + kids + " icon=" + this.iconType + "/" + this.iconReady + "/" + this.iconW + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this._alpha) + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
+var dbg = "kids=" + kids + " icon=" + this.iconType + "/" + this.iconReady + "/" + this.iconW + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this.locAlpha) + " ta=" + Math.round(this.trespAlpha) + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
 if (dbg != this.lastDbg) { this.lastDbg = dbg; r.LHUD_dbg = dbg; }
 }
 }
@@ -696,12 +777,19 @@ def register_class(linkage, cls):
 
 
 BG_W, BG_H, BG_X, BG_Y = 400, 58, 250, -5        # compact banner hugging the text (text ends at x=640); fades out to the left
+tresp_box = sprite(18, [
+    place(0, 10, "bg", -200 * 20, -6 * 20),
+    place(1, 14, "tfTrespassShadow", -320 * 20 + 1 * 20, 1 * 20),
+    place(2, 15, "tfTrespass", -320 * 20, 0),
+    tag(1),
+])
+
 label = sprite(7, [
     place(0, 10, "bg", BG_X * 20, BG_Y * 20),
     place(1, 3, "tfShadow", 1 * 20, 1 * 20), place(2, 4, "tf", 0, 0),
     place(3, 5, "tfSubShadow", 1 * 20, 32 * 20), place(4, 6, "tfSub", 0, 31 * 20),
     place(5, 12, "tfTimeShadow", 1 * 20, 50 * 20), place(6, 13, "tfTime", 0, 49 * 20),
-    place(7, 14, "tfTrespassShadow", 1 * 20, 68 * 20), place(8, 15, "tfTrespass", 0, 67 * 20),
+    place(7, 18, "trespBox", 0, 67 * 20),
     tag(1),
 ])
 
@@ -711,12 +799,13 @@ body += tag(9, bytes([0, 0, 0]))        # SetBackgroundColor
 # ImportAssets2: pull the game font into id 421 (same as Edge UI); without it the text fields have no glyphs and draw nothing.
 body += tag(71, b"gfxfontlib.swf\x00" + bytes([1, 0]) + struct.pack("<HH", 1, 421) + b"$EverywhereFont\x00")
 body += edit_text(3, 640, 40, (0, 0, 0), 22, " ") + edit_text(4, 640, 40, (255, 255, 255), 22, " ")
-body += edit_text(5, 640, 32, (0, 0, 0), 13, " ") + edit_text(6, 640, 32, (0xA8, 0xD5, 0xA2), 13, " ")
+body += edit_text(5, 640, 32, (0, 0, 0), 13, " ") + edit_text(6, 640, 32, (255, 255, 255), 13, " ")
 body += edit_text(12, 640, 44, (0, 0, 0), 15, " ") + edit_text(13, 640, 44, (0xE6, 0xD8, 0xA8), 15, " ")
-body += edit_text(14, 640, 32, (0, 0, 0), 13, " ") + edit_text(15, 640, 32, (0xFF, 0x4D, 0x4D), 13, " ")
+body += edit_text(14, 640, 32, (0, 0, 0), 16, " ") + edit_text(15, 640, 32, (0xFF, 0x4D, 0x4D), 16, " ")
 body += grad_rect(9, BG_W, BG_H, [(0, (0, 0, 0, 0)), (90, (0, 0, 0, 217)), (235, (0, 0, 0, 230)), (255, (0, 0, 0, 0))])
 body += grad_rect(11, BG_W, 1, [(0, (169, 169, 169, 0)), (128, (169, 169, 169, 160)), (255, (169, 169, 169, 0))])
 body += sprite(10, [place(1, 9, "panel"), place(2, 11, "ruleTop", 0, 0), place(3, 11, "ruleBottom", 0, (BG_H - 1) * 20), tag(1)])
+body += tresp_box
 body += label + export(7, "LocationHUD_id")
 body += tag(39, struct.pack("<HH", 8, 1) + tag(1) + tag(0))                 # empty sprite 8 = class package holder
 body += export(8, "__Packages.LocationHUD") + init_action(8)                 # DoInitAction(8): FFDec compiles swf/LocationHUD.as into it
