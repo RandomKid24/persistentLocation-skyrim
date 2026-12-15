@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+- **Fixed background banner scaling (`bg` & `trespBox.bg`):** wrapped `panel`, `ruleTop`, and `ruleBottom` `DefineShape3` elements inside `DefineSprite`s in `tools/make_base_swf.py` so AS2 height/border resizing (`panel._height`, `ruleBottom._y`) works in Scaleform instead of staying stuck at `58px`. Added symmetric gradient banner (`bgCenter`) for `trespBox.bg` and left/center-aligned location banners so both ends fade evenly and hug the text cleanly.
+- **Separated Time and Date (independent, no background):** split `BuildTimeText()` and `BuildDateText()` in `Plugin.cpp`, added `fDateOffsetX/Y`, `fDateSize`, and `sDateColor`, and moved Time and Date into independent `timeBox` and `dateBox` clips (unscaled `100 / k`, positioned via `globalToLocal`, no background box, and visible even when `bShowCurrentLocation=0`). Split **In-Game Clock** and **Skyrim Date** into separate sections in the SKSE menu.
+- **Fixed Trespassing compass centering:** positioned `trespBox` via `globalToLocal` cleanly below the compass (`y0 + 108 + ry`) instead of letting `QuestUpdateBaseInstance` shift it, and added a **Center below compass** reset button next to **Preview trespassing on HUD** in the SKSE menu.
+- **SKSE menu cleanup:** removed the `Show SkyUI map icon` checkbox from the SKSE Menu Framework settings page (`bShowIcon` remains INI-only, off by default).
+- **Docs:** updated `README.md`, `docs/SWF-GUIDE.md`, and `docs/VERSIONS.md`.
+
 ## 10.0.0
 - **Release bump (`v10.0.0`):** consolidates and ships the verified `v9.0.0` build with clean white defaults (`bShowHold=0`, `bShowInteriorName=0`, `sSubTextColor=#FFFFFF`, `bShowIcon=0`, `iDimAfterSeconds=0`), Objective-style 4s trespassing popup below the compass (`iTrespassDuration=4`, `bTrespassAtObjective=1`, `bTrespassBg=0`) with separate `sTrespassColor` + `sTrespassLocColor`, redesigned SKSE Menu Framework page + live `Preview trespassing on HUD`, and MSVC C++23 build fixes.
 

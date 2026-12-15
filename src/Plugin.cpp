@@ -39,13 +39,17 @@ namespace
         float       subOffsetY = 0.0f;
         float       timeOffsetX = 0.0f;
         float       timeOffsetY = 0.0f;
+        float       dateOffsetX = 0.0f;
+        float       dateOffsetY = 0.0f;
         float       trespassOffsetX = 0.0f;
         float       trespassOffsetY = 0.0f;
         float       textSize = 22.0f;
         float       timeSize = 15.0f;
+        float       dateSize = 15.0f;
         std::string textColor = "#FFFFFF";
         std::string subColor = "#FFFFFF";
         std::string timeColor = "#E6D8A8";
+        std::string dateColor = "#E6D8A8";
         std::string trespassColor = "#FF4D4D";
         std::string trespassLocColor = "#FFFFFF";
         bool        background = false;
@@ -150,7 +154,8 @@ namespace
     std::string                    g_currentName;   // what the persistent label shows
     RE::FormID                     g_currentLocID = 0;
     std::string                    g_sub;           // small line under the name ("Bee and Barb · The Rift · Cleared")
-    std::string                    g_timeText;      // optional in-game clock / date line
+    std::string                    g_timeText;      // optional independent in-game clock
+    std::string                    g_dateText;      // optional independent Skyrim date
     std::string                    g_trespassText;  // optional red trespassing warning prefix
     std::string                    g_trespassLoc;   // location part of trespassing warning (separate color)
     int                            g_icon = 0;      // RE::MARKER_TYPE of the current place, 0 = no icon
@@ -229,6 +234,10 @@ namespace
                 g_settings.timeOffsetX = x;
             } else if (key == "fTimeOffsetY") {
                 g_settings.timeOffsetY = x;
+            } else if (key == "fDateOffsetX") {
+                g_settings.dateOffsetX = x;
+            } else if (key == "fDateOffsetY") {
+                g_settings.dateOffsetY = x;
             } else if (key == "fTrespassOffsetX") {
                 g_settings.trespassOffsetX = x;
             } else if (key == "fTrespassOffsetY") {
@@ -237,12 +246,16 @@ namespace
                 g_settings.textSize = x;
             } else if (key == "fTimeSize") {
                 g_settings.timeSize = std::clamp(x, 8.0f, 36.0f);
+            } else if (key == "fDateSize") {
+                g_settings.dateSize = std::clamp(x, 8.0f, 36.0f);
             } else if (key == "sTextColor") {
                 g_settings.textColor = NormalizeHexColor(val, "#FFFFFF");
             } else if (key == "sSubTextColor") {
                 g_settings.subColor = NormalizeHexColor(val, "#FFFFFF");
             } else if (key == "sTimeColor") {
                 g_settings.timeColor = NormalizeHexColor(val, "#E6D8A8");
+            } else if (key == "sDateColor") {
+                g_settings.dateColor = NormalizeHexColor(val, "#E6D8A8");
             } else if (key == "sTrespassColor") {
                 g_settings.trespassColor = NormalizeHexColor(val, "#FF4D4D");
             } else if (key == "sTrespassLocColor") {
@@ -309,13 +322,17 @@ namespace
           << "fSubOffsetY=" << g_settings.subOffsetY << "\n"
           << "fTimeOffsetX=" << g_settings.timeOffsetX << "\n"
           << "fTimeOffsetY=" << g_settings.timeOffsetY << "\n"
+          << "fDateOffsetX=" << g_settings.dateOffsetX << "\n"
+          << "fDateOffsetY=" << g_settings.dateOffsetY << "\n"
           << "fTrespassOffsetX=" << g_settings.trespassOffsetX << "\n"
           << "fTrespassOffsetY=" << g_settings.trespassOffsetY << "\n"
           << "fTextSize=" << g_settings.textSize << "\n"
           << "fTimeSize=" << g_settings.timeSize << "\n"
+          << "fDateSize=" << g_settings.dateSize << "\n"
           << "sTextColor=" << g_settings.textColor << "\n"
           << "sSubTextColor=" << g_settings.subColor << "\n"
           << "sTimeColor=" << g_settings.timeColor << "\n"
+          << "sDateColor=" << g_settings.dateColor << "\n"
           << "sTrespassColor=" << g_settings.trespassColor << "\n"
           << "sTrespassLocColor=" << g_settings.trespassLocColor << "\n"
           << "bShowBackground=" << g_settings.background << "\n"
@@ -443,36 +460,40 @@ namespace
 
     std::string BuildTimeText()
     {
-        if (!g_settings.showTime && !g_settings.showDate) {
+        if (!g_settings.showTime) {
             return {};
         }
         const auto* cal = RE::Calendar::GetSingleton();
         if (!cal) {
             return {};
         }
-        std::string out;
-        if (g_settings.showTime) {
-            const int h24 = std::clamp(static_cast<int>(cal->GetHour()), 0, 23);
-            const int min = std::clamp(static_cast<int>(cal->GetMinutes()), 0, 59);
-            char      buf[16]{};
-            if (g_settings.use24HourTime) {
-                std::snprintf(buf, sizeof(buf), "%02d:%02d", h24, min);
-            } else {
-                const int   h12 = (h24 % 12 == 0) ? 12 : (h24 % 12);
-                const char* ampm = (h24 >= 12) ? "PM" : "AM";
-                std::snprintf(buf, sizeof(buf), "%d:%02d %s", h12, min, ampm);
-            }
-            out = buf;
+        const int h24 = std::clamp(static_cast<int>(cal->GetHour()), 0, 23);
+        const int min = std::clamp(static_cast<int>(cal->GetMinutes()), 0, 59);
+        char      buf[16]{};
+        if (g_settings.use24HourTime) {
+            std::snprintf(buf, sizeof(buf), "%02d:%02d", h24, min);
+        } else {
+            const int   h12 = (h24 % 12 == 0) ? 12 : (h24 % 12);
+            const char* ampm = (h24 >= 12) ? "PM" : "AM";
+            std::snprintf(buf, sizeof(buf), "%d:%02d %s", h12, min, ampm);
         }
-        if (g_settings.showDate) {
-            const std::string dayName = cal->GetDayName();
-            const std::string monthName = cal->GetMonthName();
-            const int         dayNum = static_cast<int>(cal->GetDay());
-            const std::string suffix = cal->GetOrdinalSuffix();
-            const std::string dateStr = dayName + ", " + std::to_string(dayNum) + suffix + " of " + monthName;
-            out += out.empty() ? dateStr : " \xC2\xB7 " + dateStr;
+        return buf;
+    }
+
+    std::string BuildDateText()
+    {
+        if (!g_settings.showDate) {
+            return {};
         }
-        return out;
+        const auto* cal = RE::Calendar::GetSingleton();
+        if (!cal) {
+            return {};
+        }
+        const std::string dayName = cal->GetDayName();
+        const std::string monthName = cal->GetMonthName();
+        const int         dayNum = static_cast<int>(cal->GetDay());
+        const std::string suffix = cal->GetOrdinalSuffix();
+        return dayName + ", " + std::to_string(dayNum) + suffix + " of " + monthName;
     }
 
     struct TrespassParts
@@ -546,15 +567,19 @@ namespace
         movie->SetVariable("_root.LHUD_subOffY", RE::GFxValue(static_cast<double>(g_settings.subOffsetY)), VT::kNormal);
         movie->SetVariable("_root.LHUD_timeOffX", RE::GFxValue(static_cast<double>(g_settings.timeOffsetX)), VT::kNormal);
         movie->SetVariable("_root.LHUD_timeOffY", RE::GFxValue(static_cast<double>(g_settings.timeOffsetY)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_dateOffX", RE::GFxValue(static_cast<double>(g_settings.dateOffsetX)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_dateOffY", RE::GFxValue(static_cast<double>(g_settings.dateOffsetY)), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespOffX", RE::GFxValue(static_cast<double>(g_settings.trespassOffsetX)), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespOffY", RE::GFxValue(static_cast<double>(g_settings.trespassOffsetY)), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespAtObj", RE::GFxValue(g_settings.trespassAtObjective ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespBg", RE::GFxValue(g_settings.trespassBg ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_size", RE::GFxValue(static_cast<double>(g_settings.textSize)), VT::kNormal);
         movie->SetVariable("_root.LHUD_timeSize", RE::GFxValue(static_cast<double>(g_settings.timeSize)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_dateSize", RE::GFxValue(static_cast<double>(g_settings.dateSize)), VT::kNormal);
         movie->SetVariable("_root.LHUD_color", g_settings.textColor.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_subColor", g_settings.subColor.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_timeColor", g_settings.timeColor.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_dateColor", g_settings.dateColor.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespColor", g_settings.trespassColor.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespLocColor", g_settings.trespassLocColor.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_bg", RE::GFxValue(g_settings.background ? 1.0 : 0.0), VT::kNormal);
@@ -566,6 +591,7 @@ namespace
         movie->SetVariable("_root.LHUD_dbgEnabled", RE::GFxValue(g_settings.debugLog ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_sub", g_sub.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_time", g_timeText.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_date", g_dateText.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_tresp", g_trespassText.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespLoc", g_trespassLoc.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespSeq", RE::GFxValue(g_trespSeq), VT::kNormal);
@@ -579,6 +605,7 @@ namespace
     {
         g_sub = BuildSub(a_loc, g_currentName);
         g_timeText = BuildTimeText();
+        g_dateText = BuildDateText();
         auto tresp = BuildTrespassParts(a_loc);
         const bool trespChanged = tresp.prefix != g_trespassText || tresp.location != g_trespassLoc;
         g_trespassText = std::move(tresp.prefix);
@@ -684,7 +711,7 @@ namespace
     void Tick()
     {
         LogSwfDebug();
-        if (!g_settings.showLabel && !g_settings.showTrespassing) {
+        if (!g_settings.showLabel && !g_settings.showTrespassing && !g_settings.showTime && !g_settings.showDate) {
             return;
         }
         if (auto* ui = RE::UI::GetSingleton(); !ui || ui->GameIsPaused()) {
@@ -699,12 +726,14 @@ namespace
         const auto* loc = g_currentLocID ? RE::TESForm::LookupByID<RE::BGSLocation>(g_currentLocID) : nullptr;
         auto        sub = BuildSub(loc, g_currentName);  // also catches walking into a building that shares the location
         auto        timeText = BuildTimeText();
+        auto        dateText = BuildDateText();
         auto        tresp = BuildTrespassParts(loc);
         const bool  trespChanged = tresp.prefix != g_trespassText || tresp.location != g_trespassLoc;
-        if (hide != g_hide || sub != g_sub || timeText != g_timeText || trespChanged) {
+        if (hide != g_hide || sub != g_sub || timeText != g_timeText || dateText != g_dateText || trespChanged) {
             g_hide = hide;
             g_sub = std::move(sub);
             g_timeText = std::move(timeText);
+            g_dateText = std::move(dateText);
             g_trespassText = std::move(tresp.prefix);
             g_trespassLoc = std::move(tresp.location);
             if (trespChanged && (!g_trespassText.empty() || !g_trespassLoc.empty())) {
@@ -772,7 +801,6 @@ namespace
         changed |= Checkbox("Show \"Cleared\" under cleared dungeons", &s.showCleared);
         changed |= Checkbox("Show Hold name (e.g. Whiterun Hold)", &s.showHold);
         changed |= Checkbox("Show interior building name", &s.showInterior);
-        changed |= Checkbox("Show SkyUI map icon", &s.showIcon);
         changed |= SliderFloat("Extra info X offset", &s.subOffsetX, -1000.0f, 1000.0f, "%.0f");
         changed |= SliderFloat("Extra info Y offset", &s.subOffsetY, -600.0f, 600.0f, "%.0f");
 
@@ -808,20 +836,39 @@ namespace
             RefreshCurrentTexts(loc);
             SKSE::GetTaskInterface()->AddTask(PushToHUD);
         }
+        SameLine();
+        if (Button("Center below compass")) {
+            s.trespassAtObjective = true;
+            s.trespassOffsetX = 0.0f;
+            s.trespassOffsetY = 0.0f;
+            changed = true;
+        }
         TextDisabled("Preview is temporary for positioning and is not saved to the INI.");
 
-        SeparatorText("In-Game Clock & Date");
+        SeparatorText("In-Game Clock (Independent, No Background)");
         changed |= Checkbox("Show in-game clock", &s.showTime);
-        changed |= Checkbox("Show Skyrim date", &s.showDate);
         changed |= Checkbox("Use 24-hour clock", &s.use24HourTime);
-        changed |= SliderFloat("Clock X offset", &s.timeOffsetX, -1000.0f, 1000.0f, "%.0f");
-        changed |= SliderFloat("Clock Y offset", &s.timeOffsetY, -600.0f, 600.0f, "%.0f");
-        changed |= SliderFloat("Clock text size", &s.timeSize, 10.0f, 36.0f, "%.0f");
+        changed |= SliderFloat("Time X offset", &s.timeOffsetX, -1280.0f, 1280.0f, "%.0f");
+        changed |= SliderFloat("Time Y offset", &s.timeOffsetY, -720.0f, 720.0f, "%.0f");
+        changed |= SliderFloat("Time text size", &s.timeSize, 10.0f, 36.0f, "%.0f");
 
         float timeRgb[3]{};
         HexToFloat3(s.timeColor, timeRgb);
-        if (ColorEdit3("Clock text color", timeRgb)) {
+        if (ColorEdit3("Time text color", timeRgb)) {
             s.timeColor = Float3ToHex(timeRgb);
+            changed = true;
+        }
+
+        SeparatorText("Skyrim Date (Independent, No Background)");
+        changed |= Checkbox("Show Skyrim date", &s.showDate);
+        changed |= SliderFloat("Date X offset", &s.dateOffsetX, -1280.0f, 1280.0f, "%.0f");
+        changed |= SliderFloat("Date Y offset", &s.dateOffsetY, -720.0f, 720.0f, "%.0f");
+        changed |= SliderFloat("Date text size", &s.dateSize, 10.0f, 36.0f, "%.0f");
+
+        float dateRgb[3]{};
+        HexToFloat3(s.dateColor, dateRgb);
+        if (ColorEdit3("Date text color", dateRgb)) {
+            s.dateColor = Float3ToHex(dateRgb);
             changed = true;
         }
 
@@ -868,6 +915,7 @@ namespace
         g_visited.clear();
         g_lastShown.clear();
         g_timeText.clear();
+        g_dateText.clear();
         g_trespassText.clear();
         g_trespassLoc.clear();
     }

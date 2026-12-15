@@ -25,11 +25,13 @@ xmake
 ## In-game settings
 If [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, open its menu and pick **Where Tf Am I?** to change position, size, fading and popups live. Saved to `LocationHUD_User.ini`, which overrides `LocationHUD.ini`. Not required.
 
-## Icon, hold and building name
+## Icon, hold, building name, clock & date
 Each can be switched off in the INI or the SKSE Menu Framework page:
-- **Icon** (`bShowIcon`): the place's map marker (city, cave, fort, ruin...), beside the name. It is read from SkyUI's `Interface/skyui/mapmarkerart.swf` at runtime, so you need SkyUI or a UI mod that ships that file. Without it there is simply no icon.
 - **Hold** (`bShowHold`): "The Rift" under "Riften", also in dungeons and the wilderness.
 - **Building name** (`bShowInteriorName`): inside a building its name shows under the place ("Bee and Barb").
+- **Clock & Skyrim Date** (`bShowTime`, `bShowDate`): independent HUD text lines (no background box) with separate X/Y offsets (`fTimeOffsetX/Y`, `fDateOffsetX/Y`), sizes (`fTimeSize`, `fDateSize`), and colors (`sTimeColor`, `sDateColor`). They stack cleanly below the location label by default and stay visible even if the location label is hidden.
+- **Trespassing warning** (`bShowTrespassing`): pops up `"Warning: Trespassing in <location>"` centered below the compass (`bTrespassAtObjective=1`), with optional symmetric dark banner (`bTrespassBg`), duration (`iTrespassDuration`), live **Preview**, and a **Center below compass** reset button in the SKSE menu.
+- **Icon** (`bShowIcon`, INI-only, off by default): optional map-marker icon beside the name read from SkyUI's `Interface/skyui/mapmarkerart.swf`.
 - **Style presets** (`iStylePreset`): 1 minimal, 2 banner, 3 vanilla-like. A preset only sets the other options, you can change any of them after.
 
 ## Persistent label
@@ -40,11 +42,11 @@ If **Dynamic Location Popups** is installed, LocationHUD turns off its own popup
 Fixed in 7.0.0: the label's name text never showed in 0.6.x because the SWF code looked up its text fields in the wrong scope (see `CHANGELOG.md`). Confirmed working in game. If the name is blank for you, send the `SWF:` line from `Documents/My Games/.../SKSE/LocationHUD.log`.
 
 ## Skinning the label (UI modders)
-The SWF is laid out like a Flash-authored mod: four text fields (name, "Cleared", and a shadow for each) inside the exported sprite `LocationHUD_id`, driven by the AS2 class `LocationHUD` (bound to the sprite with `registerClass`). Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
+The SWF is laid out like a Flash-authored mod: exported sprite `LocationHUD_id` driven by the AS2 class `LocationHUD` (bound with `registerClass`), containing `bg`, `bgCenter`, `tf`, `tfShadow`, `tfSub`, `tfSubShadow`, `timeBox` (`tfTime`/`tfTimeShadow`), `dateBox` (`tfDate`/`tfDateShadow`), and `trespBox` (`bg`/`tfTrespass`/`tfTrespassShadow`). Open `Interface/LocationHUD.swf` in [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler), edit, save, drop it back in. No plugin rebuild.
 - Change the look: text colour, size, alignment and placement in the tags.
-- Keep these instance names: `tf`, `tfShadow`, `tfSub`, `tfSubShadow`. Keep the class (it is in `__Packages`): it fills in the text, fades the label and positions it from the INI.
+- Keep those instance names and keep the `panel`/`ruleTop`/`ruleBottom` children inside `bg` as `DefineSprite`s so dynamic resizing still works. Keep the class in `__Packages`: it fills in the text, fades, sizes the banner, and positions elements from the INI.
 - Adding your own art: put shapes, bitmaps or sprites inside the `LocationHUD_id` sprite. They fade, dim, hide and scale with the label, no plugin rebuild. They have no INI toggle.
-- The script only sets the font name. `fTextSize` in the INI/menu scales the whole label on top of the size authored in the SWF.
+- The script only sets the font name. `fTextSize` in the INI/menu scales the location label on top of the size authored in the SWF (`timeBox`, `dateBox`, and `trespBox` unscale themselves so their sizes remain independent).
 - Source: `swf/LocationHUD.as` (the class), `tools/make_base_swf.py` (builds the tags).
 
 ## Changelog

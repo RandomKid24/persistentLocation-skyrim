@@ -1,6 +1,6 @@
 # Version & Stability Log
 
-Summary of every version in this repository (`v0.4.0` through `v10.0.0`), what changed, and which version is confirmed stable in-game.
+Summary of every version in this repository (`v0.4.0` through `v1.1.1`), what changed, and which version is confirmed stable in-game.
 
 > **Most stable confirmed release:** **`v7.0.0`** (the 12th GitHub release). It is the first release where the persistent label text, smooth fade, `registerClass` SWF binding, and `iDimAfterSeconds=0` (never dim) were all **confirmed working in-game**.
 
@@ -10,7 +10,8 @@ Summary of every version in this repository (`v0.4.0` through `v10.0.0`), what c
 
 | Version | Release Tag | Status | What It's Known For |
 |---|---|---|---|
-| **v10.0.0** | `v10.0.0` | Latest release (CI build + **needs in-game test**) | Release tag for the clean white HUD + 4s Objective-style below-compass trespassing popup (`iTrespassDuration=4`), dual warning/location colors, redesigned SKSE menu + live preview |
+| **v1.1.1** | `v1.1.1` | Latest release (CI build + **needs in-game test**) | Fixed `DefineSprite` banner height scaling (`bg` & symmetric `trespBox.bg`), separated Time & Date into independent no-background HUD elements, fixed `trespBox` compass centering + added **Center below compass** reset, removed SkyUI icon option from SKSE menu |
+| **v10.0.0** | `v10.0.0` | Tagged release (CI build succeeded) | Release tag for the clean white HUD + 4s Objective-style below-compass trespassing popup (`iTrespassDuration=4`), dual warning/location colors, redesigned SKSE menu + live preview |
 | **v9.0.0** | `v9.0.0` | Tagged release (CI build succeeded) | White-only clean label (`bShowHold=0`, `bShowInteriorName=0`, `sSubTextColor=#FFFFFF`), `"Warning: Trespassing in <location>"` Objective-style 4s popup below compass (`iTrespassDuration=4`) with separate `sTrespassColor` + `sTrespassLocColor`, optional black `bg` (`bTrespassBg=0`), redesigned SKSE menu + live preview |
 | **v8.0.0** | `v8.0.0` | Tagged release (superseded by `v9.0.0`) | Minimal defaults (`bShowIcon=0`, `iDimAfterSeconds=0`, `bShowBackground=0`), custom colors, anchor + per-text X/Y movement, red trespassing warning, Skyrim clock/date, `"Discovered: "` toggle, presets |
 | **v7.0.0** | `v7.0.0` | **Confirmed working in-game (Most Stable)** | Fixed the blank label text (`this.` scope fix in AS2), renamed display title to **Where Tf Am I? (WTAI)**, set `iDimAfterSeconds=0` default |
