@@ -687,7 +687,7 @@ namespace
         if (!g_settings.showLabel && !g_settings.showTrespassing) {
             return;
         }
-        if (const auto* ui = RE::UI::GetSingleton(); !ui || ui->GameIsPaused()) {
+        if (auto* ui = RE::UI::GetSingleton(); !ui || ui->GameIsPaused()) {
             return;
         }
         const auto* player = RE::PlayerCharacter::GetSingleton();
@@ -859,8 +859,6 @@ namespace
             LoadSettings();
             const auto* loc = g_currentLocID ? RE::TESForm::LookupByID<RE::BGSLocation>(g_currentLocID) : nullptr;
             RefreshCurrentTexts(loc);
-            SKSE::GetTaskInterface()->AddTask(PushToHUD);
-        }
             SKSE::GetTaskInterface()->AddTask(PushToHUD);
         }
     }
