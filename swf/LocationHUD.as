@@ -21,7 +21,9 @@ var lastSubAlign = "";
 var lastTimeAlign = "";
 var lastTrespAlign = "";
 var lastTrespObj = -1;
+var lastTrespSeq = -1;
 var changedAt = 0;
+var trespAt = 0;
 var locAlpha = 0;
 var trespAlpha = 0;
 var hasName = false;
@@ -379,7 +381,13 @@ this.iconHolder._alpha = this.locAlpha;
 }
 this.bg._alpha = (r.LHUD_bgAlpha == undefined ? 50 : r.LHUD_bgAlpha) * (this.locAlpha / 100);
 
-var trespTarget = (this.hasTresp && !questBusy && (trespAtObj == 1 || (r.LHUD_show == 1 && r.LHUD_hide != 1))) ? 100 : 0;
+if (r.LHUD_trespSeq != undefined && r.LHUD_trespSeq != this.lastTrespSeq) {
+this.lastTrespSeq = r.LHUD_trespSeq;
+this.trespAt = getTimer();
+}
+var trespDur = r.LHUD_trespDur == undefined ? 4 : r.LHUD_trespDur;
+var trespAlive = r.LHUD_trespPreview == 1 || trespDur <= 0 || (getTimer() - this.trespAt < trespDur * 1000);
+var trespTarget = (this.hasTresp && !questBusy && trespAlive && (trespAtObj == 1 || (r.LHUD_show == 1 && r.LHUD_hide != 1))) ? 100 : 0;
 this.trespAlpha += (trespTarget - this.trespAlpha) * 0.15;
 this.trespBox._alpha = trespAtObj == 1 ? this.trespAlpha : Math.min(this.trespAlpha, this.locAlpha);
 this.trespBox._visible = this.trespBox._alpha > 0.5;

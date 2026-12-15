@@ -10,7 +10,7 @@ Summary of every version in this repository (`v0.4.0` through `v9.0.0`), what ch
 
 | Version | Release Tag | Status | What It's Known For |
 |---|---|---|---|
-| **v9.0.0** | `v9.0.0` | Tagged release (built in CI; **needs in-game test**) | White-only clean label (`bShowHold=0`, `bShowInteriorName=0`, `sSubTextColor=#FFFFFF`), `"Warning: Trespassing in <location>"` centered below compass with separate `sTrespassColor` + `sTrespassLocColor`, optional black `bg` off by default (`bTrespassBg=0`), redesigned SKSE menu + live trespassing preview |
+| **v9.0.0** | `v9.0.0` | Tagged release (built in CI; **needs in-game test**) | White-only clean label (`bShowHold=0`, `bShowInteriorName=0`, `sSubTextColor=#FFFFFF`), `"Warning: Trespassing in <location>"` Objective-style 4s popup below compass (`iTrespassDuration=4`) with separate `sTrespassColor` + `sTrespassLocColor`, optional black `bg` (`bTrespassBg=0`), redesigned SKSE menu + live preview |
 | **v8.0.0** | `v8.0.0` | Tagged release (superceded by `8.1.0`) | Minimal defaults (`bShowIcon=0`, `iDimAfterSeconds=0`, `bShowBackground=0`), custom colors, anchor + per-text X/Y movement, red trespassing warning, Skyrim clock/date, `"Discovered: "` toggle, presets |
 | **v7.0.0** | `v7.0.0` | **Confirmed working in-game (Most Stable)** | Fixed the blank label text (`this.` scope fix in AS2), renamed display title to **Where Tf Am I? (WTAI)**, set `iDimAfterSeconds=0` default |
 | **v0.6.9** | `v0.6.9` | Broken text (`undefined`) | Switched `setText` to `htmlText` (`$EverywhereFont`), added `SWF:` log readback, updated `SKSEMenuFramework.h` |

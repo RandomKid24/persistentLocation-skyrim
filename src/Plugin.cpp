@@ -64,6 +64,7 @@ namespace
         bool        showTrespassing = true;       // red "Warning: Trespassing in <place>" warning when trespassing
         bool        trespassAtObjective = true;   // center trespassing warning below compass / Objective line
         bool        trespassBg = false;           // show black vector bg behind Objective-line trespassing warning (default off)
+        int         trespassDuration = 4;         // seconds to show warning on entry (0 = stay until leaving)
         int         stylePreset = 0;              // 0 custom, 1 minimal, 2 banner, 3 vanilla-like (see ApplyPreset)
         bool        debugLog = false;             // log per-change SWF diagnostics
     } g_settings;
@@ -155,6 +156,7 @@ namespace
     int                            g_icon = 0;      // RE::MARKER_TYPE of the current place, 0 = no icon
     bool                           g_hide = false;  // combat / sneak hiding
     double                         g_seq = 0;       // bumped on every label change, SWF polls it
+    double                         g_trespSeq = 0;  // bumped when trespassing starts or changes place
     bool                           g_popupModPresent = false;
     bool                           g_previewTrespass = false;  // menu-only live preview toggle (not saved)
 
@@ -271,6 +273,8 @@ namespace
                 g_settings.trespassAtObjective = i != 0;
             } else if (key == "bTrespassBg") {
                 g_settings.trespassBg = i != 0;
+            } else if (key == "iTrespassDuration") {
+                g_settings.trespassDuration = std::clamp(i, 0, 60);
             } else if (key == "bDebugLog") {
                 g_settings.debugLog = i != 0;
             }
@@ -327,6 +331,7 @@ namespace
           << "bShowTrespassing=" << g_settings.showTrespassing << "\n"
           << "bTrespassAtObjective=" << g_settings.trespassAtObjective << "\n"
           << "bTrespassBg=" << g_settings.trespassBg << "\n"
+          << "iTrespassDuration=" << g_settings.trespassDuration << "\n"
           << "bDebugLog=" << g_settings.debugLog << "\n";
     }
 
@@ -563,6 +568,9 @@ namespace
         movie->SetVariable("_root.LHUD_time", g_timeText.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_tresp", g_trespassText.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_trespLoc", g_trespassLoc.c_str(), VT::kNormal);
+        movie->SetVariable("_root.LHUD_trespSeq", RE::GFxValue(g_trespSeq), VT::kNormal);
+        movie->SetVariable("_root.LHUD_trespDur", RE::GFxValue(static_cast<double>(g_settings.trespassDuration)), VT::kNormal);
+        movie->SetVariable("_root.LHUD_trespPreview", RE::GFxValue(g_previewTrespass ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_name", g_currentName.c_str(), VT::kNormal);
         movie->SetVariable("_root.LHUD_seq", RE::GFxValue(g_seq), VT::kNormal);
     }
@@ -572,8 +580,12 @@ namespace
         g_sub = BuildSub(a_loc, g_currentName);
         g_timeText = BuildTimeText();
         auto tresp = BuildTrespassParts(a_loc);
+        const bool trespChanged = tresp.prefix != g_trespassText || tresp.location != g_trespassLoc;
         g_trespassText = std::move(tresp.prefix);
         g_trespassLoc = std::move(tresp.location);
+        if (trespChanged && (!g_trespassText.empty() || !g_trespassLoc.empty())) {
+            ++g_trespSeq;
+        }
     }
 
     void SetCurrentName(std::string a_name, const RE::BGSLocation* a_loc)
@@ -688,12 +700,16 @@ namespace
         auto        sub = BuildSub(loc, g_currentName);  // also catches walking into a building that shares the location
         auto        timeText = BuildTimeText();
         auto        tresp = BuildTrespassParts(loc);
-        if (hide != g_hide || sub != g_sub || timeText != g_timeText || tresp.prefix != g_trespassText || tresp.location != g_trespassLoc) {
+        const bool  trespChanged = tresp.prefix != g_trespassText || tresp.location != g_trespassLoc;
+        if (hide != g_hide || sub != g_sub || timeText != g_timeText || trespChanged) {
             g_hide = hide;
             g_sub = std::move(sub);
             g_timeText = std::move(timeText);
             g_trespassText = std::move(tresp.prefix);
             g_trespassLoc = std::move(tresp.location);
+            if (trespChanged && (!g_trespassText.empty() || !g_trespassLoc.empty())) {
+                ++g_trespSeq;
+            }
             PushToHUD();
         }
     }
@@ -771,6 +787,7 @@ namespace
         changed |= Checkbox("Show trespassing warning", &s.showTrespassing);
         changed |= Checkbox("Center below compass (Objective line)", &s.trespassAtObjective);
         changed |= Checkbox("Show black banner behind warning", &s.trespassBg);
+        changed |= SliderInt("Show duration (seconds, 0 = stay)", &s.trespassDuration, 0, 30);
         changed |= SliderFloat("Warning X position", &s.trespassOffsetX, -640.0f, 640.0f, "%.0f");
         changed |= SliderFloat("Warning Y position", &s.trespassOffsetY, -200.0f, 600.0f, "%.0f");
 
