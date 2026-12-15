@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.0
+- **Release bump (`v10.0.0`):** consolidates and ships the verified `v9.0.0` build with clean white defaults (`bShowHold=0`, `bShowInteriorName=0`, `sSubTextColor=#FFFFFF`, `bShowIcon=0`, `iDimAfterSeconds=0`), Objective-style 4s trespassing popup below the compass (`iTrespassDuration=4`, `bTrespassAtObjective=1`, `bTrespassBg=0`) with separate `sTrespassColor` + `sTrespassLocColor`, redesigned SKSE Menu Framework page + live `Preview trespassing on HUD`, and MSVC C++23 build fixes.
+
 ## 9.0.0
 - **Clean white-only location label by default:** turned off Hold name (`bShowHold=0`) and duplicate interior building line (`bShowInteriorName=0`), switched `sSubTextColor` default to `#FFFFFF` (no green text), and normalized punctuation in `SamePlaceName()` so apostrophe differences don't duplicate names.
 - **Trespassing warning below compass (`bTrespassAtObjective=1`, `bTrespassBg=0`, `iTrespassDuration=4`):** renders `"Warning: Trespassing in <location>"` centered below the compass / Objective line (`HUDMovieBaseInstance.QuestUpdateBaseInstance`), popping up when you enter for 4 seconds then fading out like a Quest Objective (set `0` to stay until leaving), and pausing automatically during real quest notifications.
