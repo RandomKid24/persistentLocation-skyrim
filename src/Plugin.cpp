@@ -43,7 +43,6 @@ namespace
         int         bgOpacity = 50;               // percent
         bool        hideInCombat = false;
         bool        hideWhileSneaking = false;
-        bool        hideQuestList = true;         // hide Compass Navigation Overhaul's quest list in dialogue / while the compass is hidden
         int         dimAfterSeconds = 0;          // 0 = never dim
         int         dimOpacity = 35;              // percent, used after dimming
         bool        showCleared = true;           // "Cleared" tag under dungeon names
@@ -139,7 +138,6 @@ namespace
     std::string                    g_trespassText;  // optional red trespassing warning prefix
     std::string                    g_trespassLoc;   // location part of trespassing warning (separate color)
     bool                           g_hide = false;  // combat / sneak hiding
-    bool                           g_inDialogue = false;  // Dialogue Menu is open
     double                         g_seq = 0;       // bumped on every label change, SWF polls it
     double                         g_trespSeq = 0;  // bumped when trespassing starts or changes place
     bool                           g_popupModPresent = false;
@@ -220,8 +218,6 @@ namespace
                 g_settings.hideInCombat = i != 0;
             } else if (key == "bHideWhileSneaking") {
                 g_settings.hideWhileSneaking = i != 0;
-            } else if (key == "bHideCompassQuestList") {
-                g_settings.hideQuestList = i != 0;
             } else if (key == "iDimAfterSeconds") {
                 g_settings.dimAfterSeconds = std::clamp(i, 0, 600);
             } else if (key == "iDimOpacity") {
@@ -269,7 +265,6 @@ namespace
           << "iBackgroundOpacity=" << g_settings.bgOpacity << "\n"
           << "bHideInCombat=" << g_settings.hideInCombat << "\n"
           << "bHideWhileSneaking=" << g_settings.hideWhileSneaking << "\n"
-          << "bHideCompassQuestList=" << g_settings.hideQuestList << "\n"
           << "iDimAfterSeconds=" << g_settings.dimAfterSeconds << "\n"
           << "iDimOpacity=" << g_settings.dimOpacity << "\n"
           << "bShowClearedTag=" << g_settings.showCleared << "\n"
@@ -442,8 +437,6 @@ namespace
         movie->SetVariable("_root.LHUD_bg", RE::GFxValue(g_settings.background ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_bgAlpha", RE::GFxValue(static_cast<double>(g_settings.bgOpacity)), VT::kNormal);
         movie->SetVariable("_root.LHUD_hide", RE::GFxValue(g_hide ? 1.0 : 0.0), VT::kNormal);
-        movie->SetVariable("_root.LHUD_hideQuests", RE::GFxValue(g_settings.hideQuestList ? 1.0 : 0.0), VT::kNormal);
-        movie->SetVariable("_root.LHUD_dialogue", RE::GFxValue(g_inDialogue ? 1.0 : 0.0), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimDelay", RE::GFxValue(static_cast<double>(g_settings.dimAfterSeconds)), VT::kNormal);
         movie->SetVariable("_root.LHUD_dimAlpha", RE::GFxValue(static_cast<double>(g_settings.dimOpacity)), VT::kNormal);
         movie->SetVariable("_root.LHUD_dbgEnabled", RE::GFxValue(g_settings.debugLog ? 1.0 : 0.0), VT::kNormal);
@@ -536,15 +529,8 @@ namespace
             const RE::MenuOpenCloseEvent* a_event,
             RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
         {
-            if (!a_event) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            const std::string_view menu(a_event->menuName.c_str());
-            if (menu == RE::DialogueMenu::MENU_NAME) {
-                g_inDialogue = a_event->opening;
-                SKSE::GetTaskInterface()->AddTask(PushToHUD);
-            } else if (a_event->opening && menu == RE::HUDMenu::MENU_NAME) {
-                // HUD movie is (re)created -> make sure our SWF is in it.
+            // HUD movie is (re)created -> make sure our SWF is in it.
+            if (a_event && a_event->opening && std::string_view(a_event->menuName.c_str()) == RE::HUDMenu::MENU_NAME) {
                 SKSE::GetTaskInterface()->AddTask(PushToHUD);
             }
             return RE::BSEventNotifyControl::kContinue;
@@ -694,8 +680,6 @@ namespace
         changed |= SliderInt("Dimmed opacity (%)", &s.dimOpacity, 0, 100);
         changed |= Checkbox("Hide in combat", &s.hideInCombat);
         changed |= Checkbox("Hide while sneaking", &s.hideWhileSneaking);
-        changed |= Checkbox("Hide compass quest list in dialogue / with compass", &s.hideQuestList);
-        TextDisabled("Quest title + objective from Compass Navigation Overhaul. Does nothing without that mod.");
 
         SeparatorText("Location Entry Popups");
         if (g_popupModPresent) {

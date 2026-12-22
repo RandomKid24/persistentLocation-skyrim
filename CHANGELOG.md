@@ -1,8 +1,5 @@
 # Changelog
 
-## 11.1.0
-- **Hide Compass Navigation Overhaul's quest list (`bHideCompassQuestList=1`):** its quest title and objective no longer stay on screen in dialogue or while the compass is hidden. Done at runtime, no `hudmenu.swf` edit. On by default; turn it off in the INI or the SKSE menu. Does nothing if that mod is not installed.
-
 ## 11.0.0
 Final planned update: the mod is back to one job, telling you where you are.
 - **Removed the clock and Skyrim date:** `bShowTime`, `bShowDate`, `b24HourTime`, `fTimeOffsetX/Y`, `fDateOffsetX/Y`, `fTimeSize`, `fDateSize`, `sTimeColor`, `sDateColor`, their SKSE menu sections and the `timeBox` / `dateBox` clips in the SWF.

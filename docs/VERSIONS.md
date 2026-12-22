@@ -1,6 +1,6 @@
 # Version & Stability Log
 
-Summary of every version in this repository (`v0.4.0` through `v11.1.0`), what changed, and which version is confirmed stable in-game.
+Summary of every version in this repository (`v0.4.0` through `v11.0.0`), what changed, and which version is confirmed stable in-game.
 
 > **Most stable confirmed release:** **`v7.0.0`** (the 12th GitHub release). It is the first release where the persistent label text, smooth fade, `registerClass` SWF binding, and `iDimAfterSeconds=0` (never dim) were all **confirmed working in-game**.
 
@@ -10,8 +10,7 @@ Summary of every version in this repository (`v0.4.0` through `v11.1.0`), what c
 
 | Version | Release Tag | Status | What It's Known For |
 |---|---|---|---|
-| **v11.1.0** | `v11.1.0` | **Needs in-game test** | Hides Compass Navigation Overhaul's quest list in dialogue and while the compass is hidden (`bHideCompassQuestList`) |
-| **v11.0.0** | `v11.0.0` | Tagged release (superseded by `v11.1.0`) | Removed clock, date, map icon, sub-line offset/color and trespass placement/banner toggles; yellow place name in the trespassing warning; visited memory and repeat suppression always on |
+| **v11.0.0** | `v11.0.0` | Final planned update (**needs in-game test**) | Removed clock, date, map icon, sub-line offset/color and trespass placement/banner toggles; yellow place name in the trespassing warning; visited memory and repeat suppression always on |
 | **v1.1.1** | `v1.1.1` | Tagged release (superseded by `v11.0.0`) | Fixed `DefineSprite` banner height scaling (`bg` & symmetric `trespBox.bg`), separated Time & Date into independent no-background HUD elements, fixed `trespBox` compass centering + added **Center below compass** reset, removed SkyUI icon option from SKSE menu |
 | **v10.0.0** | `v10.0.0` | Tagged release (CI build succeeded) | Release tag for the clean white HUD + 4s Objective-style below-compass trespassing popup (`iTrespassDuration=4`), dual warning/location colors, redesigned SKSE menu + live preview |
 | **v9.0.0** | `v9.0.0` | Tagged release (CI build succeeded) | White-only clean label (`bShowHold=0`, `bShowInteriorName=0`, `sSubTextColor=#FFFFFF`), `"Warning: Trespassing in <location>"` Objective-style 4s popup below compass (`iTrespassDuration=4`) with separate `sTrespassColor` + `sTrespassLocColor`, optional black `bg` (`bTrespassBg=0`), redesigned SKSE menu + live preview |

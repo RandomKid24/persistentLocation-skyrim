@@ -23,7 +23,6 @@ var trespAlpha = 0;
 var hasName = false;
 var hasSub = false;
 var hasTresp = false;
-var questsHidden = false;
 var lastDbg = "";
 var FACE = "$EverywhereFont";
 
@@ -215,28 +214,11 @@ this.trespAlpha += (trespTarget - this.trespAlpha) * 0.15;
 this.trespBox._alpha = this.trespAlpha;
 this.trespBox._visible = this.trespBox._alpha > 0.5;
 
-// Compass Navigation Overhaul's quest list (title + objectives): hide it in dialogue and whenever the compass itself is hidden.
-// That mod animates _alpha, the game's ShowElements sets _visible, so only _visible is touched and it is restored by the HUD's own mode check.
-var hud = r.HUDMovieBaseInstance;
-var quests = hud.QuestItemList;
-if (quests != undefined) {
-var holder = hud.CompassShoutMeterHolder;
-var compass = holder.Compass;
-var compassHidden = holder._visible == false || holder._alpha < 1 || compass._visible == false || compass._alpha < 1 || compass.DirectionRect._alpha < 1;
-if (r.LHUD_hideQuests == 1 && (r.LHUD_dialogue == 1 || compassHidden)) {
-quests._visible = false;
-this.questsHidden = true;
-} else if (this.questsHidden) {
-this.questsHidden = false;
-quests._visible = hud.CheckAgainstHudMode(quests) != false;
-}
-}
-
 // Read back by LocationHUD.dll (Tick) into LocationHUD.log only when bDebugLog=1.
 if (r.LHUD_dbgEnabled == 1) {
 var kids = "";
 for (var n in this) { if (typeof this[n] == "object" || typeof this[n] == "movieclip") { kids += n + ","; } }
-var dbg = "kids=" + kids + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this.locAlpha) + " ta=" + Math.round(this.trespAlpha) + " quests=" + typeof quests + "/" + this.questsHidden + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
+var dbg = "kids=" + kids + " tfType=" + typeof this.tf + " w=" + this.tf.textWidth + " h=" + this.tf.textHeight + " a=" + Math.round(this.locAlpha) + " ta=" + Math.round(this.trespAlpha) + " font=" + this.tf.getTextFormat().font + " text=" + this.tf.text;
 if (dbg != this.lastDbg) { this.lastDbg = dbg; r.LHUD_dbg = dbg; }
 }
 }
