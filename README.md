@@ -32,6 +32,9 @@ Each can be switched on or off in the INI or the SKSE Menu Framework page:
 - **Trespassing warning** (`bShowTrespassing`): pops up `"Warning: Trespassing in <location>"` centered below the compass for `iTrespassDuration` seconds. The warning is red (`sTrespassColor`) and the place name yellow (`sTrespassLocColor`); move it with `fTrespassOffsetX/Y`. The SKSE menu has a live **Preview** and a **Center below compass** reset button.
 - **Style presets** (`iStylePreset`): 1 minimal, 2 banner, 3 vanilla-like. A preset only sets the other options, you can change any of them after.
 
+## Compass Navigation Overhaul
+`bHideCompassQuestList` (on by default) hides that mod's quest title and objective while you are in dialogue and whenever the compass is hidden. It works at runtime, so `hudmenu.swf` is not touched.
+
 ## Font
 The label and the trespassing warning use the game's `$EverywhereFont`, so a font mod that maps that name in `Interface/fontconfig.txt` changes them too. There is no font setting in this mod. The popups are the game's own HUD messages and use whatever font the game gives those.
 
