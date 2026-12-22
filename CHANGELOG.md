@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0
+## 11.0.0
 Final planned update: the mod is back to one job, telling you where you are.
 - **Removed the clock and Skyrim date:** `bShowTime`, `bShowDate`, `b24HourTime`, `fTimeOffsetX/Y`, `fDateOffsetX/Y`, `fTimeSize`, `fDateSize`, `sTimeColor`, `sDateColor`, their SKSE menu sections and the `timeBox` / `dateBox` clips in the SWF.
 - **Removed the map-marker icon:** `bShowIcon`. SkyUI's `mapmarkerart.swf` is no longer used.
