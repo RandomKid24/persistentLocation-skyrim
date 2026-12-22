@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0
+Final planned update: the mod is back to one job, telling you where you are.
+- **Removed the clock and Skyrim date:** `bShowTime`, `bShowDate`, `b24HourTime`, `fTimeOffsetX/Y`, `fDateOffsetX/Y`, `fTimeSize`, `fDateSize`, `sTimeColor`, `sDateColor`, their SKSE menu sections and the `timeBox` / `dateBox` clips in the SWF.
+- **Removed the map-marker icon:** `bShowIcon`. SkyUI's `mapmarkerart.swf` is no longer used.
+- **Removed the separate offset and color for the line under the name:** `fSubOffsetX/Y`, `sSubTextColor`. Hold, building name and "Cleared" are still there; the line now follows the location name's position and color.
+- **Trespassing warning:** the place name is now yellow by default (`sTrespassLocColor=#FFD700`), editable in the INI and the SKSE menu. The warning always sits below the compass and can still be moved with `fTrespassOffsetX/Y`. Removed `bTrespassAtObjective` and `bTrespassBg`.
+- **Always on now:** remembering visited places in the save, and not repeating the same popup twice in a row. Removed `bRememberVisitedLocations` and `bSuppressRepeatedCellUpdates`.
+- **Upgrading:** removed keys left in your INI files are ignored. If you ever changed a setting in the SKSE menu, `LocationHUD_User.ini` still holds the old white place-name color: change **Warning location color** in the menu, or delete that file to get the new defaults.
+
 ## 1.1.1
 - **Fixed background banner scaling (`bg` & `trespBox.bg`):** wrapped `panel`, `ruleTop`, and `ruleBottom` `DefineShape3` elements inside `DefineSprite`s in `tools/make_base_swf.py` so AS2 height/border resizing (`panel._height`, `ruleBottom._y`) works in Scaleform instead of staying stuck at `58px`. Added symmetric gradient banner (`bgCenter`) for `trespBox.bg` and left/center-aligned location banners so both ends fade evenly and hug the text cleanly.
 - **Separated Time and Date (independent, no background):** split `BuildTimeText()` and `BuildDateText()` in `Plugin.cpp`, added `fDateOffsetX/Y`, `fDateSize`, and `sDateColor`, and moved Time and Date into independent `timeBox` and `dateBox` clips (unscaled `100 / k`, positioned via `globalToLocal`, no background box, and visible even when `bShowCurrentLocation=0`). Split **In-Game Clock** and **Skyrim Date** into separate sections in the SKSE menu.

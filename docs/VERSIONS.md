@@ -1,6 +1,6 @@
 # Version & Stability Log
 
-Summary of every version in this repository (`v0.4.0` through `v1.1.1`), what changed, and which version is confirmed stable in-game.
+Summary of every version in this repository (`v0.4.0` through `v2.0.0`), what changed, and which version is confirmed stable in-game.
 
 > **Most stable confirmed release:** **`v7.0.0`** (the 12th GitHub release). It is the first release where the persistent label text, smooth fade, `registerClass` SWF binding, and `iDimAfterSeconds=0` (never dim) were all **confirmed working in-game**.
 
@@ -10,7 +10,8 @@ Summary of every version in this repository (`v0.4.0` through `v1.1.1`), what ch
 
 | Version | Release Tag | Status | What It's Known For |
 |---|---|---|---|
-| **v1.1.1** | `v1.1.1` | Latest release (CI build + **needs in-game test**) | Fixed `DefineSprite` banner height scaling (`bg` & symmetric `trespBox.bg`), separated Time & Date into independent no-background HUD elements, fixed `trespBox` compass centering + added **Center below compass** reset, removed SkyUI icon option from SKSE menu |
+| **v2.0.0** | `v2.0.0` | Final planned update (**needs in-game test**) | Removed clock, date, map icon, sub-line offset/color and trespass placement/banner toggles; yellow place name in the trespassing warning; visited memory and repeat suppression always on |
+| **v1.1.1** | `v1.1.1` | Tagged release (superseded by `v2.0.0`) | Fixed `DefineSprite` banner height scaling (`bg` & symmetric `trespBox.bg`), separated Time & Date into independent no-background HUD elements, fixed `trespBox` compass centering + added **Center below compass** reset, removed SkyUI icon option from SKSE menu |
 | **v10.0.0** | `v10.0.0` | Tagged release (CI build succeeded) | Release tag for the clean white HUD + 4s Objective-style below-compass trespassing popup (`iTrespassDuration=4`), dual warning/location colors, redesigned SKSE menu + live preview |
 | **v9.0.0** | `v9.0.0` | Tagged release (CI build succeeded) | White-only clean label (`bShowHold=0`, `bShowInteriorName=0`, `sSubTextColor=#FFFFFF`), `"Warning: Trespassing in <location>"` Objective-style 4s popup below compass (`iTrespassDuration=4`) with separate `sTrespassColor` + `sTrespassLocColor`, optional black `bg` (`bTrespassBg=0`), redesigned SKSE menu + live preview |
 | **v8.0.0** | `v8.0.0` | Tagged release (superseded by `v9.0.0`) | Minimal defaults (`bShowIcon=0`, `iDimAfterSeconds=0`, `bShowBackground=0`), custom colors, anchor + per-text X/Y movement, red trespassing warning, Skyrim clock/date, `"Discovered: "` toggle, presets |
@@ -31,7 +32,7 @@ Summary of every version in this repository (`v0.4.0` through `v1.1.1`), what ch
 
 ## Detailed Version Notes
 
-### `v8.0.0` (Latest Release)
+### `v8.0.0`
 * **Minimal defaults kept:** `iDimAfterSeconds=0` (never dim), `bShowIcon=0` (icons off by default), `bShowBackground=0` (clean text with shadow, no box behind it).
 * **Move everything anywhere:** `iAnchor` (`0..5`: Top-Right, Top-Left, Bottom-Left, Bottom-Right, Top-Center, Bottom-Center), full-screen `fMarginX` / `fMarginY`, plus independent X/Y offsets for `fSubOffsetX/Y`, `fTimeOffsetX/Y`, and `fTrespassOffsetX/Y`.
 * **Editable colors:** `sTextColor`, `sSubTextColor`, `sTimeColor`, `sTrespassColor` in `LocationHUD.ini` and live color pickers in SKSE Menu Framework.
