@@ -1,0 +1,59 @@
+[center][img]https://raw.githubusercontent.com/RandomKid24/persistentLocation-skyrim/main/media/01-main.jpg[/img]
+
+[size=5][b]Where Tf Am I?[/b][/size]
+[size=3]It puts the name of the place you're in on your screen. It stays there until you leave.[/size][/center]
+
+You killed a World-Eater. You shout people off mountains. You have also opened the map nine times in this one cave because you forgot which cave it is.
+
+Skyrim shows you a place's name for about three seconds, usually while something is biting you, and then never brings it up again. This mod brings it up again. Constantly. Top right corner.
+
+[center][img]https://raw.githubusercontent.com/RandomKid24/persistentLocation-skyrim/main/media/03-spot-the-difference.jpg[/img][/center]
+
+[size=4][b]What it does[/b][/size]
+[list]
+[*][b]Location label.[/b] The name of where you are, always on screen. In the wilderness it shows the worldspace name.
+[*][b]Trespassing warning.[/b] Pops up under the compass for 4 seconds when you walk in somewhere you shouldn't. Red warning, yellow place name.
+[*][b]Entry popup.[/b] "Discovered: Bleak Falls Barrow" the first time, just the name after that. Visited places are stored in your save.
+[*][b]"Cleared" tag[/b] under dungeons you've already emptied.
+[*][b]Optional, off by default:[/b] hold name, building name, a dark banner behind the text, dimming after a few seconds, hiding in combat or while sneaking.
+[/list]
+
+[center][img]https://raw.githubusercontent.com/RandomKid24/persistentLocation-skyrim/main/media/02-soup.jpg[/img][/center]
+
+[size=4][b]What it doesn't do[/b][/size]
+No clock. No date. No map icons. No ESP, no scripts. It had a clock once. We talked about it and the clock left.
+
+[center][img]https://raw.githubusercontent.com/RandomKid24/persistentLocation-skyrim/main/media/05-what-it-does.jpg[/img][/center]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*][url=https://skse.silverlock.org/]SKSE64[/url] for your game version
+[*][url=https://www.nexusmods.com/skyrimspecialedition/mods/32444]Address Library for SKSE Plugins[/url]
+[*]Optional: [url=https://www.nexusmods.com/skyrimspecialedition/mods/120352]SKSE Menu Framework[/url], to change settings in game
+[/list]
+One DLL, built for SE, AE (1.6.x) and VR. If you play in VR, tell me how it looks.
+
+[size=4][b]Install[/b][/size]
+Install the zip with your mod manager. Launch through SKSE. Look at the top right corner. You're in Skyrim.
+
+[size=4][b]Settings[/b][/size]
+Open SKSE Menu Framework and pick [b]Where Tf Am I?[/b] to change position, size, colors, fading and popups live. No menu framework? Everything is in [font=Courier New]SKSE/Plugins/LocationHUD.ini[/font], with comments.
+
+[size=4][b]Compatibility[/b][/size]
+[list]
+[*][b]HUD mods:[/b] it loads its own SWF and doesn't replace hudmenu.
+[*][b]Font mods:[/b] the label and the trespassing warning use the game's $EverywhereFont, so they follow your font mod.
+[*][b]Dynamic Location Popups:[/b] if it's installed, this mod turns its own popups off and only keeps the label.
+[/list]
+
+[size=4][b]FAQ[/b][/size]
+[b]Can I move it?[/b] Yes. Any corner, or top/bottom center, plus offsets.
+[b]Can I turn off the trespassing warning?[/b] Yes. The guards will still have opinions.
+[b]I updated and the place name in the warning is still white.[/b] Your old in-game settings are saved in LocationHUD_User.ini. Change [b]Warning location color[/b] in the menu, or delete that file.
+[b]Why is it called that?[/b] Because that's what I kept saying.
+
+[center][img]https://raw.githubusercontent.com/RandomKid24/persistentLocation-skyrim/main/media/04-inn.jpg[/img]
+
+[img]https://raw.githubusercontent.com/RandomKid24/persistentLocation-skyrim/main/media/poster.jpg[/img]
+
+Source on [url=https://github.com/RandomKid24/persistentLocation-skyrim]GitHub[/url][/center]
